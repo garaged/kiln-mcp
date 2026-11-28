@@ -83,6 +83,7 @@ final class ThemeInstallRegistrar {
 
 		if ( null === $request->artifact_id
 			|| null === $this->artifact_path( $request->artifact_id, $request->identity )
+			|| wp_get_theme( $request->target )->exists()
 			|| ! hash_equals( wp_get_theme()->get_stylesheet(), $request->expected_active_stylesheet ) ) {
 			return $this->deny( 'artifact_or_state_unavailable', 'kiln_theme_not_admitted' );
 		}
@@ -110,6 +111,8 @@ final class ThemeInstallRegistrar {
 		$before        = wp_get_theme()->get_stylesheet();
 		$artifact_path = $this->artifact_path( $request->artifact_id, $request->identity );
 		if ( null === $artifact_path
+			|| ! ThemeArchiveScanner::matches_theme_target( $artifact_path, $request->target )
+			|| wp_get_theme( $request->target )->exists()
 			|| ! hash_equals( $before, $request->expected_active_stylesheet )
 			|| ! $this->approval_store->consume(
 				ThemeAction::INSTALL_UPLOADED_ZIP,
