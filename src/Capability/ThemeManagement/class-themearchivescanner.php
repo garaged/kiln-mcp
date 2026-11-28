@@ -120,7 +120,13 @@ final class ThemeArchiveScanner {
 			return true;
 		}
 
-		foreach ( explode( '/', $name ) as $segment ) {
+		// A single trailing slash denotes a directory entry, not an empty path component.
+		$path = str_ends_with( $name, '/' ) ? substr( $name, 0, -1 ) : $name;
+		if ( '' === $path ) {
+			return true;
+		}
+
+		foreach ( explode( '/', $path ) as $segment ) {
 			if ( '' === $segment || '.' === $segment || '..' === $segment ) {
 				return true;
 			}
