@@ -17,8 +17,17 @@ The Garaged.org server is a clean, hardened WordPress installation:
 - sensitive uploads and logs are denied by Nginx; and
 - existing backup monitoring and restore evidence remain mandatory gates.
 
-Kiln must fit this model. There is no dashboard upload, auto-update,
-automatic deployment, arbitrary remote URL, or permission relaxation path.
+Kiln must fit this model. Dashboard code uploads, automatic deployment,
+and permission relaxation are excluded from this plan.
+
+**Production deployment is blocked:** the current branch registers write
+abilities and has no enforced read-only deployment mode. WordPress capabilities
+and local approval are not a substitute for an independently verified
+read-only policy; the server's `DISALLOW_FILE_MODS` and read-only directories
+also do not prevent every database or theme-activation effect. Design,
+implement, and test an enforceable deny-by-default production policy before
+using this plan. Also validate any installation method with file modifications
+disallowed; WP-CLI must not be assumed to bypass that setting.
 
 ## Preconditions
 
@@ -40,11 +49,13 @@ automatic deployment, arbitrary remote URL, or permission relaxation path.
    the administrator-controlled path; verify the checksum before extraction.
 2. Inspect the ZIP before deployment. It must contain only the Kiln runtime
    root and no credentials, development tools, backups, or server files.
-3. Preserve the existing installed Kiln directory outside the web root as
-   the rollback copy. Never retain rollback ZIPs or directories under
+3. If Kiln is already installed, preserve the existing installed Kiln directory
+   outside the web root as the rollback copy. For a first installation,
+   document the clean removal procedure instead. Never retain rollback ZIPs or directories under
    `/var/www/html`.
-4. Install the official MCP Adapter and Kiln with WP-CLI or an equivalent
-   administrator-controlled filesystem deployment. Preserve
+4. After validating an exact deployment procedure in an equivalent hardened
+   staging environment, install the approved MCP Adapter and Kiln artifacts
+   through that administrator-controlled filesystem procedure. Preserve
    `root:www-data` ownership and read-only code permissions. Do not
    modify the production database except for WordPress' normal plugin
    activation options.
@@ -62,7 +73,8 @@ automatic deployment, arbitrary remote URL, or permission relaxation path.
 If activation, status, logging, or any smoke check fails:
 
 1. disable Kiln with the same administrator-controlled path;
-2. restore the preserved prior Kiln directory and its exact permissions;
+2. if upgrading, restore the preserved prior Kiln directory and its exact
+   permissions; for a first install, remove only the installed Kiln artifact;
 3. restore only Kiln-related WordPress options if needed from the recorded
    pre-change state; do not restore the whole production database for a
    plugin-only failure;
@@ -73,4 +85,5 @@ If activation, status, logging, or any smoke check fails:
 A later, separately approved change may enable selected M13 theme effects in
 production. It must first define its own backup checkpoint, reviewed theme
 artifact, one-time local approval, operator, rollback path, and post-change
-verification. The initial production Kiln deployment is read-only by design.
+verification. The initial production Kiln deployment is intended to be read-only, but that
+boundary is not currently implemented or validated.
