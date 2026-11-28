@@ -39,6 +39,17 @@ final class ThemeArchiveScannerTest extends TestCase {
 		self::assertSame( 'archive_path', ThemeArchiveScanner::rejection_reason( $unsafe ) );
 	}
 
+	public function test_theme_target_requires_one_matching_root_and_style_header(): void {
+		$valid = $this->archive( array( 'fixture-theme/' => '', 'fixture-theme/style.css' => '/* Theme Name: Fixture */' ) );
+		$other = $this->archive( array( 'fixture-theme/style.css' => '/* Theme Name: Fixture */', 'other/index.php' => '<?php' ) );
+		$flat  = $this->archive( array( 'style.css' => '/* Theme Name: Fixture */' ) );
+
+		self::assertTrue( ThemeArchiveScanner::matches_theme_target( $valid, 'fixture-theme' ) );
+		self::assertFalse( ThemeArchiveScanner::matches_theme_target( $valid, 'other' ) );
+		self::assertFalse( ThemeArchiveScanner::matches_theme_target( $other, 'fixture-theme' ) );
+		self::assertFalse( ThemeArchiveScanner::matches_theme_target( $flat, 'fixture-theme' ) );
+	}
+
 	public function test_it_refuses_path_traversal_and_unsupported_executables_without_disclosure(): void {
 		$traversal = $this->archive( array( '../escape.php' => '<?php echo "x";' ) );
 		$binary    = $this->archive( array( 'fixture-theme/run.sh' => '#!/bin/sh' ) );
