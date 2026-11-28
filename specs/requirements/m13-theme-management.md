@@ -4,7 +4,7 @@
 Kiln shall list at most 20 installed theme metadata records with allow-listed name, stylesheet, version, active state, parent indicator, and update availability. It shall not expose paths, source, screenshots, URLs, credentials, or plugin inventory.
 
 ## REQ-M13-002 — approved sources
-Kiln shall admit only installed themes, a closed WordPress.org slug, or a locally administrator-uploaded ZIP identified by bounded metadata and an artifact digest. It shall refuse remote URLs, local paths, raw archive content, and MCP-supplied binary data.
+Kiln shall admit only installed themes, a closed WordPress.org slug, or a locally administrator-uploaded ZIP identified by bounded metadata and an artifact digest. It shall refuse remote URLs, local paths, raw archive content, and MCP-supplied binary data. Before an uploaded ZIP install, Kiln shall reject archives without a single root matching the approved stylesheet and a root style.css, and refuse installation when the target is already installed.
 
 ## REQ-M13-003 — one-time local approval
 Each installation, update, activation, or rollback shall require a current, unconsumed local `manage_options` approval bound to exact action, stylesheet, artifact/version identity, and pre-action state.
