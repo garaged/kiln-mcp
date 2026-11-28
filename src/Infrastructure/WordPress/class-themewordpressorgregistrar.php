@@ -142,12 +142,23 @@ final class ThemeWordPressOrgRegistrar {
 	 * @return array{identity: string, download_link: string}|null Exact trusted catalog package data.
 	 */
 	public static function wordpress_org_theme( string $slug ): ?array {
+		if ( ! function_exists( 'themes_api' ) ) {
+			$wordpress_root = defined( 'ABSPATH' ) ? constant( 'ABSPATH' ) : null;
+			if ( ! is_string( $wordpress_root ) || ! is_file( $wordpress_root . 'wp-admin/includes/theme.php' ) ) {
+				return null;
+			}
+			require_once $wordpress_root . 'wp-admin/includes/theme.php';
+		}
+		if ( ! function_exists( 'themes_api' ) ) {
+			return null;
+		}
+
 		$information = themes_api( 'theme_information', array( 'slug' => $slug ) );
 		if ( is_wp_error( $information )
 			|| ! isset( $information->version, $information->download_link )
 			|| ! is_string( $information->version ) || '' === $information->version
 			|| ! is_string( $information->download_link )
-			|| ! self::is_official_download_link( $information->download_link ) ) {
+			|| ! self::matches_catalog_package( $information->download_link, $slug, $information->version ) ) {
 			return null;
 		}
 
@@ -155,6 +166,23 @@ final class ThemeWordPressOrgRegistrar {
 			'identity'      => hash( 'sha256', $information->version ),
 			'download_link' => $information->download_link,
 		);
+	}
+
+	/**
+	 * Binds a catalog package to the requested slug and approved release.
+	 *
+	 * @param string $download_link Candidate package URL.
+	 * @param string $slug Requested theme slug.
+	 * @param string $version Catalog version.
+	 * @return bool Whether the URL identifies exactly that release.
+	 */
+	public static function matches_catalog_package( string $download_link, string $slug, string $version ): bool {
+		if ( 1 !== preg_match( '/\\A[a-z0-9][a-z0-9_-]{0,99}\\z/D', $slug )
+			|| 1 !== preg_match( '/\\A[0-9A-Za-z._-]+\\z/D', $version ) ) {
+			return false;
+		}
+
+		return hash_equals( 'https://downloads.wordpress.org/theme/' . $slug . '.' . $version . '.zip', $download_link );
 	}
 
 	/**
