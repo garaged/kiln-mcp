@@ -125,8 +125,9 @@ final class ThemeArchiveScanner {
 		}
 
 		try {
-			$has_style = false;
-			for ( $index = 0; $index < $archive->count(); ++$index ) {
+			$has_style  = false;
+			$file_count = $archive->count();
+			for ( $index = 0; $index < $file_count; ++$index ) {
 				$name = $archive->getNameIndex( $index );
 				if ( false === $name || ! str_starts_with( $name, $target . '/' ) ) {
 					return false;
