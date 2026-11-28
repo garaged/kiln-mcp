@@ -507,7 +507,7 @@ function wp_update_themes(): void {
  * @return mixed
  */
 function get_site_transient( string $transient ): mixed {
-	return false;
+	return $GLOBALS['kiln_mcp_test_site_transient'] ?? false;
 }
 
 function wp_is_block_theme(): bool {
