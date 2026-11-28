@@ -154,7 +154,7 @@ final class ThemeUpdateRegistrar {
 		if ( ! isset( $update['new_version'], $update['package'] )
 			|| ! is_string( $update['new_version'] ) || '' === $update['new_version']
 			|| ! is_string( $update['package'] )
-			|| ! ThemeWordPressOrgRegistrar::is_official_download_link( $update['package'] ) ) {
+			|| ! ThemeWordPressOrgRegistrar::matches_catalog_package( $update['package'], $stylesheet, $update['new_version'] ) ) {
 			return null;
 		}
 
