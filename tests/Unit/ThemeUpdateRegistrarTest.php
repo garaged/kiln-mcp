@@ -12,7 +12,24 @@ use PHPUnit\Framework\TestCase;
 
 final class ThemeUpdateRegistrarTest extends TestCase {
 	protected function setUp(): void {
-		unset( $GLOBALS['kiln_mcp_test_registered_abilities'] );
+		unset( $GLOBALS['kiln_mcp_test_registered_abilities'], $GLOBALS['kiln_mcp_test_site_transient'] );
+	}
+
+	public function test_update_package_must_match_the_theme_and_new_version(): void {
+		$updates = (object) array(
+			'response' => array(
+				'example' => array(
+					'new_version' => '1.2.3',
+					'package'     => 'https://downloads.wordpress.org/theme/example.1.2.3.zip',
+				),
+			),
+		);
+		$GLOBALS['kiln_mcp_test_site_transient'] = $updates;
+
+		self::assertSame( array( 'identity' => hash( 'sha256', '1.2.3' ) ), ThemeUpdateRegistrar::available_update( 'example' ) );
+		$updates->response['example']['package'] = 'https://downloads.wordpress.org/theme/other.1.2.3.zip';
+		self::assertNull( ThemeUpdateRegistrar::available_update( 'example' ) );
+		unset( $GLOBALS['kiln_mcp_test_site_transient'] );
 	}
 
 	public function test_it_registers_one_closed_theme_update_ability(): void {
