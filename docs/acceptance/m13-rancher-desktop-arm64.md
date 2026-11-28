@@ -14,7 +14,7 @@ From the reviewed branch, run:
 
 Expected result: preflight identifies the intended local Docker context and architecture; the isolated real-WordPress suite passes; teardown removes the disposable stack.
 
-## Local administrator flow
+## Garaged Circuits integration\n\nBefore considering M13 accepted, complete the separate [offline Garaged Circuits integration gate](m13-garaged-circuits-offline-integration.md). It uses only a reviewed, checksummed theme release in the existing localhost-only trusted K3s staging workflow.\n\n## Local administrator flow
 
 Use only a disposable local WordPress site and an administrator account.
 
