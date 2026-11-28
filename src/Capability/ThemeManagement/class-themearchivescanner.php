@@ -107,6 +107,42 @@ final class ThemeArchiveScanner {
 	}
 
 	/**
+	 * Requires a single archive root matching the approved stylesheet.
+	 *
+	 * @param string $archive_path Local scanned ZIP path.
+	 * @param string $target Approved stylesheet.
+	 * @return bool Whether the archive identifies exactly that theme root.
+	 */
+	public static function matches_theme_target( string $archive_path, string $target ): bool {
+		if ( 1 !== preg_match( '/\\A[a-z0-9][a-z0-9_-]{0,99}\\z/D', $target )
+			|| null !== self::rejection_reason( $archive_path ) ) {
+			return false;
+		}
+
+		$archive = new ZipArchive();
+		if ( true !== $archive->open( $archive_path ) ) {
+			return false;
+		}
+
+		try {
+			$has_style = false;
+			for ( $index = 0; $index < $archive->count(); ++$index ) {
+				$name = $archive->getNameIndex( $index );
+				if ( false === $name || ! str_starts_with( $name, $target . '/' ) ) {
+					return false;
+				}
+				if ( $target . '/style.css' === $name ) {
+					$has_style = true;
+				}
+			}
+
+			return $has_style;
+		} finally {
+			$archive->close();
+		}
+	}
+
+	/**
 	 * Rejects paths with traversal, alternate separators, NULs, or absolute roots.
 	 *
 	 * @param string $name Archive member name.
