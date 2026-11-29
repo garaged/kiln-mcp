@@ -17,3 +17,6 @@ Tests shall prove source rejection, capability denial, approval expiry/replay re
 
 ## REQ-M13-006 — uploaded archive security scan
 Before retaining, approving, or installing a locally administrator-uploaded theme ZIP, Kiln shall fail closed unless a bounded archive scan accepts it. The scan shall reject malformed or unsafe archive structure (including traversal, links, excessive entry/expansion limits, and unexpected executable payloads) and high-risk PHP execution or obfuscation patterns. It shall scan every PHP-bearing file, retain only a binary pass/fail verdict and fixed reason category, and expose neither source nor match detail. This lightweight static scan is a gate, not a malware-certification claim.
+
+## REQ-M13-007 — restricted read-only deployment profile
+When `KILN_MCP_READ_ONLY` is strictly `true` before plugin bootstrap, Kiln shall register only explicitly admitted core discovery abilities, disable all Kiln effect and extension ability registration and approval pages, and expose only its fixed discovery list through its MCP server. This profile does not prevent WordPress or other plugins from modifying the site, and read operations may record local audit metadata. Verification shall cover real WordPress ability registration and MCP membership.
