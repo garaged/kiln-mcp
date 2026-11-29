@@ -455,3 +455,10 @@ requirements:
       - tests/Unit/ThemeArchiveScannerTest.php
       - tests/Unit/ThemePhpSecurityScannerTest.php
       - testing/scripts/container-smoke.sh
+  - id: REQ-M13-007
+    source: specs/requirements/m13-theme-management.md
+    validation:
+      - src/Application/class-plugin.php
+      - src/Infrastructure/WordPress/class-kilnmcpserverregistrar.php
+      - tests/Unit/KilnMcpServerRegistrarTest.php
+      - testing/scripts/container-smoke.sh
