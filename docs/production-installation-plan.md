@@ -20,14 +20,14 @@ The Garaged.org server is a clean, hardened WordPress installation:
 Kiln must fit this model. Dashboard code uploads, automatic deployment,
 and permission relaxation are excluded from this plan.
 
-**Production deployment is blocked:** the current branch registers write
-abilities and has no enforced read-only deployment mode. WordPress capabilities
-and local approval are not a substitute for an independently verified
-read-only policy; the server's `DISALLOW_FILE_MODS` and read-only directories
-also do not prevent every database or theme-activation effect. Design,
-implement, and test an enforceable deny-by-default production policy before
-using this plan. Also validate any installation method with file modifications
-disallowed; WP-CLI must not be assumed to bypass that setting.
+**Production deployment remains blocked** until all M13 offline and security
+acceptance gates pass. The draft supports `KILN_MCP_READ_ONLY` set to boolean
+`true` before Kiln loads: Kiln omits its write and extension abilities and
+uses a fixed MCP read list. CI checks registration in disposable WordPress,
+but the hardened staging profile still needs independent acceptance. This
+does not restrict WordPress or other plugins; read operations may write audit
+metadata. Validate any installation method with file modifications disallowed;
+WP-CLI must not be assumed to bypass that setting.
 
 ## Preconditions
 
@@ -85,5 +85,5 @@ If activation, status, logging, or any smoke check fails:
 A later, separately approved change may enable selected M13 theme effects in
 production. It must first define its own backup checkpoint, reviewed theme
 artifact, one-time local approval, operator, rollback path, and post-change
-verification. The initial production Kiln deployment is intended to be read-only, but that
-boundary is not currently implemented or validated.
+verification. The initial production Kiln deployment requires the read-only profile and
+independent verification of the active configuration and available abilities.
