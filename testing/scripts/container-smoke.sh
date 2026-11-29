@@ -979,4 +979,27 @@ if ( false !== strpos( strtolower( $html ), "password" ) || false !== strpos( st
 }
 '
 
+# Boot a separate WordPress process with the production-style read-only profile.
+wp --require=/opt/kiln/scripts/readonly-preload.php eval --allow-root --path="$wp_path" --user=kiln-admin '
+foreach ( array(
+    "kiln/activate-theme", "kiln/rollback-theme", "kiln/install-uploaded-theme",
+    "kiln/install-wordpress-org-theme", "kiln/update-theme", "kiln/create-category",
+    "kiln/create-tag", "kiln/create-post-draft", "kiln/update-post-draft",
+    "kiln/create-page-draft", "kiln/update-page-draft", "kiln/publish-post",
+    "kiln/schedule-post-publication", "kiln/trash-post", "kiln/restore-post",
+    "kiln-ext/fixture--facts"
+) as $name ) {
+    if ( null !== wp_get_ability( $name ) ) {
+        fwrite( STDERR, "Read-only profile registered a write or extension ability.\\n" );
+        exit( 1 );
+    }
+}
+foreach ( array( "kiln/list-installed-themes", "kiln/list-categories", "kiln/read-post" ) as $name ) {
+    if ( null === wp_get_ability( $name ) ) {
+        fwrite( STDERR, "Read-only profile omitted a required discovery ability.\\n" );
+        exit( 1 );
+    }
+}
+'
+
 echo "Container smoke checks passed."
