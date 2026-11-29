@@ -16,6 +16,12 @@ final class KilnMcpServerRegistrar {
 	public const SERVER_ID = 'kiln-mcp';
 
 	/**
+	 * @param bool $read_only Restrict the server to explicitly approved read abilities.
+	 */
+	public function __construct( private readonly bool $read_only = false ) {
+	}
+
+	/**
 	 * Applies the bounded theme-context contract.
 	 *
 	 * @param object $adapter Official MCP Adapter instance.
@@ -62,6 +68,10 @@ final class KilnMcpServerRegistrar {
 	 * @return array<int, string> Sorted admitted capability names.
 	 */
 	public function ability_names( array $registered_abilities ): array {
+		if ( $this->read_only ) {
+			return self::read_ability_names();
+		}
+
 		$names = self::core_ability_names();
 		foreach ( array_keys( $registered_abilities ) as $name ) {
 			if ( ! is_string( $name ) || ( ! str_starts_with( $name, 'kiln/' ) && ! str_starts_with( $name, 'kiln-ext/' ) ) ) {
@@ -73,6 +83,31 @@ final class KilnMcpServerRegistrar {
 		sort( $names, SORT_STRING );
 
 		return $names;
+	}
+
+	/**
+	 * Returns the explicit read-only server membership.
+	 *
+	 * @return array<int, string> Admitted read ability names.
+	 */
+	public static function read_ability_names(): array {
+		return array(
+			'kiln/get-active-theme-context',
+			'kiln/list-active-theme-patterns',
+			'kiln/list-block-template-parts',
+			'kiln/list-block-templates',
+			'kiln/list-categories',
+			'kiln/list-installed-themes',
+			'kiln/list-navigation-menus',
+			'kiln/list-pages',
+			'kiln/list-posts',
+			'kiln/list-supported-post-types',
+			'kiln/list-supported-taxonomies',
+			'kiln/list-tags',
+			'kiln/read-page',
+			'kiln/read-post',
+			'kiln/site-health-summary',
+		);
 	}
 
 	/**
