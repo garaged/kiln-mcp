@@ -53,6 +53,24 @@ final class KilnMcpServerRegistrarTest extends TestCase {
 		self::assertNotContains( 'unrelated/plugin-ability', $names );
 	}
 
+	public function test_read_only_server_rejects_registered_writes_and_extensions(): void {
+		$registrar = new KilnMcpServerRegistrar( true );
+		$names     = $registrar->ability_names(
+			array(
+				'kiln/activate-theme'       => new \stdClass(),
+				'kiln/create-post-draft'     => new \stdClass(),
+				'kiln-ext/example--facts'    => new \stdClass(),
+				'kiln/unknown-future-write'  => new \stdClass(),
+			)
+		);
+
+		self::assertContains( 'kiln/list-installed-themes', $names );
+		self::assertNotContains( 'kiln/activate-theme', $names );
+		self::assertNotContains( 'kiln/create-post-draft', $names );
+		self::assertNotContains( 'kiln-ext/example--facts', $names );
+		self::assertNotContains( 'kiln/unknown-future-write', $names );
+	}
+
 	public function test_it_requires_authentication_and_authoring_transport_capability(): void {
 		self::assertTrue( KilnMcpServerRegistrar::is_transport_admitted( true, true ) );
 		self::assertFalse( KilnMcpServerRegistrar::is_transport_admitted( false, true ) );
