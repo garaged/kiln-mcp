@@ -10,3 +10,6 @@ Add a small, explicit theme-management capability bundle: inventory, approval-ga
 - no bulk operation, delete, automatic update, plugin management, or global-style mutation;
 - no effect without one-time local administrator approval; and
 - failed activation must preserve/recover the prior active theme where WordPress can do so safely.
+
+## Read-only deployment profile
+A site operator may set `KILN_MCP_READ_ONLY` to boolean `true` before bootstrap. Kiln then omits mutation and extension ability registrations and approval pages, and the MCP server uses an explicit discovery-only allow-list. Audit receipts can still update local metadata. This does not constrain WordPress or other plugins. Verify behavior in real WordPress before using the profile for production.
