@@ -16,6 +16,8 @@ final class KilnMcpServerRegistrar {
 	public const SERVER_ID = 'kiln-mcp';
 
 	/**
+	 * Creates the server registrar for the selected profile.
+	 *
 	 * @param bool $read_only Restrict the server to explicitly approved read abilities.
 	 */
 	public function __construct( private readonly bool $read_only = false ) {
