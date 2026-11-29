@@ -81,6 +81,8 @@ final class Plugin {
 			return;
 		}
 
+		$read_only = defined( 'KILN_MCP_READ_ONLY' ) && true === constant( 'KILN_MCP_READ_ONLY' );
+
 		$health_registrar              = new SiteHealthSummaryRegistrar( new SiteHealthSummary( $this->version ) );
 		$audit_store                   = new AuditReceiptStore();
 		$approval_store                = new WorkflowApprovalStore();
@@ -103,7 +105,7 @@ final class Plugin {
 		$theme_wordpress_org_registrar = new ThemeWordPressOrgRegistrar( $audit_store, $theme_approval_store );
 		$theme_update_registrar        = new ThemeUpdateRegistrar( $audit_store, $theme_approval_store );
 		$extension_registrar           = new ExtensionRegistrar( $audit_store );
-		$server_registrar              = new KilnMcpServerRegistrar();
+		$server_registrar              = new KilnMcpServerRegistrar( $read_only );
 
 		add_action( 'wp_abilities_api_categories_init', array( $health_registrar, 'register_category' ) );
 		add_action( 'wp_abilities_api_init', array( $health_registrar, 'register_ability' ) );
@@ -112,28 +114,31 @@ final class Plugin {
 		add_action( 'wp_abilities_api_init', array( $post_read_registrar, 'register_ability' ) );
 		add_action( 'wp_abilities_api_init', array( $page_context_registrar, 'register_abilities' ) );
 		add_action( 'wp_abilities_api_categories_init', array( $page_draft_registrar, 'register_category' ) );
-		add_action( 'wp_abilities_api_init', array( $page_draft_registrar, 'register_abilities' ) );
-		add_action( 'post_updated', array( $page_draft_registrar, 'record_page_update' ), 10, 3 );
 		add_action( 'wp_abilities_api_categories_init', array( $draft_authoring_registrar, 'register_category' ) );
-		add_action( 'wp_abilities_api_init', array( $draft_authoring_registrar, 'register_abilities' ) );
 		add_action( 'wp_abilities_api_categories_init', array( $workflow_registrar, 'register_category' ) );
 		add_action( 'wp_abilities_api_categories_init', array( $structure_registrar, 'register_category' ) );
 		add_action( 'wp_abilities_api_categories_init', array( $theme_context_registrar, 'register_category' ) );
 		add_action( 'wp_abilities_api_categories_init', array( $extension_registrar, 'register_category' ) );
 		add_action( 'wp_abilities_api_categories_init', array( $installed_theme_registrar, 'register_category' ) );
-		add_action( 'wp_abilities_api_init', array( $workflow_registrar, 'register_abilities' ) );
-		add_action( 'wp_abilities_api_init', array( $structure_registrar, 'register_abilities' ) );
+		add_action( 'wp_abilities_api_init', array( $structure_registrar, $read_only ? 'register_read_abilities' : 'register_abilities' ) );
 		add_action( 'wp_abilities_api_init', array( $theme_context_registrar, 'register_abilities' ) );
-		add_action( 'wp_abilities_api_init', array( $extension_registrar, 'register_abilities' ) );
 		add_action( 'wp_abilities_api_init', array( $installed_theme_registrar, 'register_ability' ) );
-		add_action( 'wp_abilities_api_init', array( $theme_activation_registrar, 'register_ability' ) );
-		add_action( 'wp_abilities_api_init', array( $theme_rollback_registrar, 'register_ability' ) );
-		add_action( 'wp_abilities_api_init', array( $theme_install_registrar, 'register_ability' ) );
-		add_action( 'wp_abilities_api_init', array( $theme_wordpress_org_registrar, 'register_ability' ) );
-		add_action( 'wp_abilities_api_init', array( $theme_update_registrar, 'register_ability' ) );
-		add_action( 'post_updated', array( $draft_authoring_registrar, 'record_post_update' ), 10, 3 );
+		if ( ! $read_only ) {
+			add_action( 'wp_abilities_api_init', array( $page_draft_registrar, 'register_abilities' ) );
+			add_action( 'post_updated', array( $page_draft_registrar, 'record_page_update' ), 10, 3 );
+			add_action( 'wp_abilities_api_init', array( $draft_authoring_registrar, 'register_abilities' ) );
+			add_action( 'wp_abilities_api_init', array( $workflow_registrar, 'register_abilities' ) );
+			add_action( 'wp_abilities_api_init', array( $extension_registrar, 'register_abilities' ) );
+			add_action( 'wp_abilities_api_init', array( $theme_activation_registrar, 'register_ability' ) );
+			add_action( 'wp_abilities_api_init', array( $theme_rollback_registrar, 'register_ability' ) );
+			add_action( 'wp_abilities_api_init', array( $theme_install_registrar, 'register_ability' ) );
+			add_action( 'wp_abilities_api_init', array( $theme_wordpress_org_registrar, 'register_ability' ) );
+			add_action( 'wp_abilities_api_init', array( $theme_update_registrar, 'register_ability' ) );
+			add_action( 'post_updated', array( $draft_authoring_registrar, 'record_post_update' ), 10, 3 );
+			add_action( 'admin_menu', array( $approval_page, 'register_page' ) );
+			add_action( 'admin_menu', array( $theme_approval_page, 'register_page' ) );
+		}
+
 		add_action( 'mcp_adapter_init', array( $server_registrar, 'register_server' ), 100 );
-		add_action( 'admin_menu', array( $approval_page, 'register_page' ) );
-		add_action( 'admin_menu', array( $theme_approval_page, 'register_page' ) );
 	}
 }
