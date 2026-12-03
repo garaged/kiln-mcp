@@ -16,7 +16,7 @@ use KilnMcp\Capability\ThemeManagement\ThemeArchiveScanner;
  */
 final class ThemeArtifactStore {
 	private const OPTION_NAME   = 'kiln_mcp_theme_artifacts';
-		private const MAX_ARTIFACTS = 10;
+	private const MAX_ARTIFACTS = 10;
 
 	/**
 	 * Scans and moves one locally-uploaded ZIP into a controlled uploads location.
@@ -139,7 +139,7 @@ final class ThemeArtifactStore {
 		$directory = realpath( $configured );
 		$wp_root   = realpath( $root );
 		$web_root  = realpath( $document );
-		if ( false === $directory || false === $wp_root || false === $web_root || ! is_dir( $directory ) || ! is_writable( $directory ) ) {
+		if ( false === $directory || false === $wp_root || false === $web_root || ! is_dir( $directory ) ) {
 			return null;
 		}
 
