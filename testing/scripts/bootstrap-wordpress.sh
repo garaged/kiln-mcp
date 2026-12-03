@@ -30,6 +30,7 @@ wp theme activate kiln-mcp-theme-context-fixture --allow-root --path="$wp_path"
 
 mkdir -p "$wp_path/wp-content/mu-plugins"
 cp /opt/kiln/fixtures/mu-plugins/kiln-mcp-test-http-auth.php "$wp_path/wp-content/mu-plugins/"
+cp /opt/kiln/fixtures/mu-plugins/kiln-m13-test-adapter.php "$wp_path/wp-content/mu-plugins/"
 
 mkdir -p "$wp_path/wp-content/plugins/kiln-mcp"
 cp -a /opt/kiln/plugin/. "$wp_path/wp-content/plugins/kiln-mcp/"
