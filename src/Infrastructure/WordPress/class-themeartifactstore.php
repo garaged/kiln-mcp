@@ -17,6 +17,7 @@ use KilnMcp\Capability\ThemeManagement\ThemeArchiveScanner;
 final class ThemeArtifactStore {
 	private const OPTION_NAME   = 'kiln_mcp_theme_artifacts';
 	private const MAX_ARTIFACTS = 10;
+	private const MAX_AGE       = 3600;
 
 	/**
 	 * Scans and moves one locally-uploaded ZIP into a controlled uploads location.
@@ -76,7 +77,7 @@ final class ThemeArtifactStore {
 	 */
 	public function path_for( string $id, string $digest ): ?string {
 		foreach ( $this->records() as $record ) {
-			if ( hash_equals( $record['id'], $id ) && hash_equals( $record['digest'], $digest ) ) {
+			if ( $record['created_at'] > time() - self::MAX_AGE && hash_equals( $record['id'], $id ) && hash_equals( $record['digest'], $digest ) ) {
 				$path = $this->directory();
 				if ( null === $path ) {
 					return null;
@@ -98,28 +99,27 @@ final class ThemeArtifactStore {
 	 * @return void
 	 */
 	private function prune(): void {
-		$records = array_slice( $this->records(), -self::MAX_ARTIFACTS + 1 );
-		$kept    = array();
-		$ids     = array();
-
-		foreach ( $records as $record ) {
-			$kept[] = $record;
-			$ids[]  = $record['id'];
+		$records = $this->records();
+		$eligible = array_values(
+			array_filter(
+				$records,
+				static fn( array $record ): bool => $record['created_at'] > time() - self::MAX_AGE
+			)
+		);
+		$kept = array_slice( $eligible, -self::MAX_ARTIFACTS + 1 );
+		if ( $kept !== $records && ! update_option( self::OPTION_NAME, $kept, false ) ) {
+			return;
 		}
 
-		foreach ( $this->records() as $record ) {
-			if ( in_array( $record['id'], $ids, true ) ) {
-				continue;
-			}
-
-			$directory = $this->directory();
-			if ( null !== $directory ) {
+		$ids       = array_column( $kept, 'id' );
+		$directory = $this->directory();
+		if ( null === $directory ) {
+			return;
+		}
+		foreach ( $records as $record ) {
+			if ( ! in_array( $record['id'], $ids, true ) ) {
 				wp_delete_file( $directory . '/' . $record['id'] . '.zip' );
 			}
-		}
-
-		if ( ! update_option( self::OPTION_NAME, $kept, false ) ) {
-			return;
 		}
 	}
 
