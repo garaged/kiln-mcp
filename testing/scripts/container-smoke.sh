@@ -1012,7 +1012,7 @@ $rollback = wp_get_ability("kiln/rollback-theme");
 if (!$theme->exists() || null === $activation || null === $rollback || $before === $target) {
     fwrite(STDERR, "M13 activation fixtures unavailable.\\n"); exit(1);
 }
-$store = new \\KilnMcp\\Infrastructure\\WordPress\\ThemeApprovalStore();
+$store = new \KilnMcp\Infrastructure\WordPress\ThemeApprovalStore();
 $identity = hash("sha256", (string) $theme->get("Version"));
 $token = $store->issue("activate", $target, $identity, $before);
 $input = array("target"=>$target, "identity"=>$identity, "expected_active_stylesheet"=>$before, "approval_token"=>$token);
