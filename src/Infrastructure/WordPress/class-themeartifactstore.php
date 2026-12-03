@@ -16,17 +16,16 @@ use KilnMcp\Capability\ThemeManagement\ThemeArchiveScanner;
  */
 final class ThemeArtifactStore {
 	private const OPTION_NAME   = 'kiln_mcp_theme_artifacts';
-	private const DIRECTORY     = 'kiln-mcp-theme-artifacts';
-	private const MAX_ARTIFACTS = 10;
+		private const MAX_ARTIFACTS = 10;
 
 	/**
 	 * Scans and moves one locally-uploaded ZIP into a controlled uploads location.
 	 *
-	 * @param string $uploaded_path Path supplied solely by wp_handle_upload().
+	 * @param string $uploaded_path PHP HTTP upload temporary filename.
 	 * @return array{id: string, digest: string}|null Opaque artifact reference or refusal.
 	 */
 	public function retain( string $uploaded_path ): ?array {
-		if ( null !== ThemeArchiveScanner::rejection_reason( $uploaded_path ) ) {
+		if ( ! is_uploaded_file( $uploaded_path ) || null !== ThemeArchiveScanner::rejection_reason( $uploaded_path ) ) {
 			return null;
 		}
 
@@ -36,7 +35,7 @@ final class ThemeArtifactStore {
 		}
 
 		$directory = $this->directory();
-		if ( null === $directory || ! wp_mkdir_p( $directory ) ) {
+		if ( null === $directory ) {
 			return null;
 		}
 
@@ -44,8 +43,8 @@ final class ThemeArtifactStore {
 
 		$id          = bin2hex( random_bytes( 16 ) );
 		$destination = $directory . '/' . $id . '.zip';
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename -- The upload is moved once into a deterministic Kiln artifact location before any later theme install.
-		if ( ! rename( $uploaded_path, $destination ) ) {
+		// HTTP uploads must be moved directly from PHP's temporary upload into the configured private directory.
+		if ( ! move_uploaded_file( $uploaded_path, $destination ) ) {
 			return null;
 		}
 
@@ -130,13 +129,32 @@ final class ThemeArtifactStore {
 	 * @return string|null Local controlled directory or null.
 	 */
 	private function directory(): ?string {
-		$upload_directory = wp_upload_dir();
-		if ( ! isset( $upload_directory['basedir'] )
-			|| '' === $upload_directory['basedir'] ) {
+		$configured = defined( 'KILN_MCP_PRIVATE_ARTIFACT_DIR' ) ? constant( 'KILN_MCP_PRIVATE_ARTIFACT_DIR' ) : null;
+		$root       = defined( 'ABSPATH' ) ? constant( 'ABSPATH' ) : null;
+		$document   = isset( $_SERVER['DOCUMENT_ROOT'] ) && is_string( $_SERVER['DOCUMENT_ROOT'] ) ? sanitize_text_field( wp_unslash( $_SERVER['DOCUMENT_ROOT'] ) ) : '';
+		if ( ! is_string( $configured ) || ! is_string( $root ) || '' === $document || is_link( $configured ) ) {
 			return null;
 		}
 
-		return $upload_directory['basedir'] . '/' . self::DIRECTORY;
+		$directory = realpath( $configured );
+		$wp_root   = realpath( $root );
+		$web_root  = realpath( $document );
+		if ( false === $directory || false === $wp_root || false === $web_root || ! is_dir( $directory ) || ! is_writable( $directory ) ) {
+			return null;
+		}
+
+		foreach ( array( $wp_root, $web_root ) as $public_root ) {
+			if ( $directory === $public_root || str_starts_with( $directory . '/', rtrim( $public_root, '/' ) . '/' ) ) {
+				return null;
+			}
+		}
+
+		$permissions = fileperms( $directory );
+		if ( false === $permissions || 0 !== ( $permissions & 0077 ) ) {
+			return null;
+		}
+
+		return $directory;
 	}
 
 	/**
