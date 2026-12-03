@@ -20,7 +20,7 @@ final class ThemeArtifactStore {
 	private const MAX_ARTIFACTS = 10;
 
 	/**
-	 * Scans and moves one locally-uploaded ZIP into a controlled private location.
+	 * Scans and moves one locally-uploaded ZIP into a controlled uploads location.
 	 *
 	 * @param string $uploaded_path Path supplied solely by wp_handle_upload().
 	 * @return array{id: string, digest: string}|null Opaque artifact reference or refusal.
@@ -44,7 +44,7 @@ final class ThemeArtifactStore {
 
 		$id          = bin2hex( random_bytes( 16 ) );
 		$destination = $directory . '/' . $id . '.zip';
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename -- The upload is moved once into a non-public, deterministic Kiln artifact location before any later theme install.
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename -- The upload is moved once into a deterministic Kiln artifact location before any later theme install.
 		if ( ! rename( $uploaded_path, $destination ) ) {
 			return null;
 		}
@@ -69,7 +69,7 @@ final class ThemeArtifactStore {
 	}
 
 	/**
-	 * Returns the private package path only for a matching persisted artifact.
+	 * Returns the stored package path only for a matching persisted artifact.
 	 *
 	 * @param string $id     Opaque artifact identifier.
 	 * @param string $digest Expected package digest.
