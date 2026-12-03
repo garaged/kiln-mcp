@@ -34,3 +34,31 @@ add_action( 'admin_post_kiln_test_install', function () {
 
 	wp_die( 'INSTALL_SUCCEEDED' );
 } );
+
+/* Exercise expiration only in the disposable WordPress stack. */
+add_action( 'admin_post_kiln_test_expire_artifact', function () {
+	if ( ! current_user_can( 'manage_options' ) ) {
+		wp_die( 'Denied', '', array( 'response' => 403 ) );
+	}
+	check_admin_referer( 'kiln_mcp_issue_theme_approval' );
+	$id = sanitize_text_field( wp_unslash( $_POST['artifact'] ?? '' ) );
+	if ( ! preg_match( '/\\A[a-f0-9]{32}\\z/D', $id ) ) {
+		wp_die( 'INVALID_ARTIFACT' );
+	}
+	$path = KILN_MCP_PRIVATE_ARTIFACT_DIR . '/' . $id . '.zip';
+	if ( isset( $_POST['check_removed'] ) ) {
+		wp_die( is_file( $path ) ? 'ARTIFACT_STILL_PRESENT' : 'ARTIFACT_REMOVED' );
+	}
+	$records = get_option( 'kiln_mcp_theme_artifacts', array() );
+	if ( ! is_array( $records ) || ! is_file( $path ) ) {
+		wp_die( 'ARTIFACT_NOT_FOUND' );
+	}
+	foreach ( $records as &$record ) {
+		if ( is_array( $record ) && isset( $record['id'] ) && $record['id'] === $id ) {
+			$record['created_at'] = time() - 7200;
+			unset( $record );
+			wp_die( update_option( 'kiln_mcp_theme_artifacts', $records, false ) ? 'ARTIFACT_EXPIRED' : 'EXPIRY_FAILED' );
+		}
+	}
+	wp_die( 'ARTIFACT_NOT_FOUND' );
+} );
