@@ -1002,6 +1002,39 @@ foreach ( array( "kiln/list-installed-themes", "kiln/list-categories", "kiln/rea
 }
 '
 
+# Exercise actual approval-bound activation and immediate rollback in WordPress.
+wp eval --allow-root --path="$wp_path" --user=kiln-admin '
+$before = wp_get_theme()->get_stylesheet();
+$target = "kiln-mcp-theme-alternate";
+$theme = wp_get_theme($target);
+$activation = wp_get_ability("kiln/activate-theme");
+$rollback = wp_get_ability("kiln/rollback-theme");
+if (!$theme->exists() || null === $activation || null === $rollback || $before === $target) {
+    fwrite(STDERR, "M13 activation fixtures unavailable.\\n"); exit(1);
+}
+$store = new \\KilnMcp\\Infrastructure\\WordPress\\ThemeApprovalStore();
+$identity = hash("sha256", (string) $theme->get("Version"));
+$token = $store->issue("activate", $target, $identity, $before);
+$input = array("target"=>$target, "identity"=>$identity, "expected_active_stylesheet"=>$before, "approval_token"=>$token);
+$wrong = $input;
+$wrong["identity"] = str_repeat("0", 64);
+if (!is_wp_error($activation->execute($wrong)) || wp_get_theme()->get_stylesheet() !== $before) {
+    fwrite(STDERR, "M13 accepted mismatched activation.\\n"); exit(1);
+}
+$result = $activation->execute($input);
+if (is_wp_error($result) || wp_get_theme()->get_stylesheet() !== $target || !is_wp_error($activation->execute($input))) {
+    fwrite(STDERR, "M13 activation or replay check failed.\\n"); exit(1);
+}
+$prior = wp_get_theme($before);
+$identity = hash("sha256", (string) $prior->get("Version"));
+$token = $store->issue("rollback", $before, $identity, $target);
+$input = array("target"=>$before, "identity"=>$identity, "expected_active_stylesheet"=>$target, "approval_token"=>$token);
+$result = $rollback->execute($input);
+if (is_wp_error($result) || wp_get_theme()->get_stylesheet() !== $before || !is_wp_error($rollback->execute($input))) {
+    fwrite(STDERR, "M13 rollback or replay check failed.\\n"); exit(1);
+}
+'
+
 sh /opt/kiln/scripts/theme-upload-smoke.sh
 
 echo "Container smoke checks passed."
