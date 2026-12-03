@@ -9,6 +9,8 @@ fi
 
 wp config create --allow-root --path="$wp_path" --dbname="$WORDPRESS_DB_NAME" --dbuser="$WORDPRESS_DB_USER" --dbpass="$WORDPRESS_DB_PASSWORD" --dbhost="$WORDPRESS_DB_HOST" --skip-check --force
 
+wp config set KILN_MCP_PRIVATE_ARTIFACT_DIR /opt/kiln-private --allow-root --path="$wp_path" --type=constant
+
 install_attempt=0
 until wp core install --allow-root --path="$wp_path" --url="$WORDPRESS_URL" --title="Kiln MCP Test Site" --admin_user=kiln-admin --admin_password=kiln_test_admin_password --admin_email=kiln@example.test --skip-email; do
   install_attempt=$((install_attempt + 1))
