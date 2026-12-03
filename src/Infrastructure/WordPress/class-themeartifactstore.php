@@ -129,9 +129,10 @@ final class ThemeArtifactStore {
 	 * @return string|null Local controlled directory or null.
 	 */
 	private function directory(): ?string {
-		$configured = defined( 'KILN_MCP_PRIVATE_ARTIFACT_DIR' ) ? constant( 'KILN_MCP_PRIVATE_ARTIFACT_DIR' ) : null;
-		$root       = defined( 'ABSPATH' ) ? constant( 'ABSPATH' ) : null;
-		$document   = isset( $_SERVER['DOCUMENT_ROOT'] ) && is_string( $_SERVER['DOCUMENT_ROOT'] ) ? sanitize_text_field( wp_unslash( $_SERVER['DOCUMENT_ROOT'] ) ) : '';
+		$configured   = defined( 'KILN_MCP_PRIVATE_ARTIFACT_DIR' ) ? constant( 'KILN_MCP_PRIVATE_ARTIFACT_DIR' ) : null;
+		$root         = defined( 'ABSPATH' ) ? constant( 'ABSPATH' ) : null;
+		$raw_document = isset( $_SERVER['DOCUMENT_ROOT'] ) ? wp_unslash( $_SERVER['DOCUMENT_ROOT'] ) : null;
+		$document     = is_string( $raw_document ) ? sanitize_text_field( $raw_document ) : '';
 		if ( ! is_string( $configured ) || ! is_string( $root ) || '' === $document || is_link( $configured ) ) {
 			return null;
 		}
