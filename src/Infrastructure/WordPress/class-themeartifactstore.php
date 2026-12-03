@@ -131,7 +131,7 @@ final class ThemeArtifactStore {
 	private function directory(): ?string {
 		$configured   = defined( 'KILN_MCP_PRIVATE_ARTIFACT_DIR' ) ? constant( 'KILN_MCP_PRIVATE_ARTIFACT_DIR' ) : null;
 		$root         = defined( 'ABSPATH' ) ? constant( 'ABSPATH' ) : null;
-		$raw_document = isset( $_SERVER['DOCUMENT_ROOT'] ) ? wp_unslash( $_SERVER['DOCUMENT_ROOT'] ) : null;
+		$raw_document = filter_input( INPUT_SERVER, 'DOCUMENT_ROOT', FILTER_UNSAFE_RAW );
 		$document     = is_string( $raw_document ) ? sanitize_text_field( $raw_document ) : '';
 		if ( ! is_string( $configured ) || ! is_string( $root ) || '' === $document || is_link( $configured ) ) {
 			return null;
