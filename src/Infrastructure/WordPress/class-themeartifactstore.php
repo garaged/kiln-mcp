@@ -99,14 +99,14 @@ final class ThemeArtifactStore {
 	 * @return void
 	 */
 	private function prune(): void {
-		$records = $this->records();
+		$records  = $this->records();
 		$eligible = array_values(
 			array_filter(
 				$records,
 				static fn( array $record ): bool => $record['created_at'] > time() - self::MAX_AGE
 			)
 		);
-		$kept = array_slice( $eligible, -self::MAX_ARTIFACTS + 1 );
+		$kept     = array_slice( $eligible, -self::MAX_ARTIFACTS + 1 );
 		if ( $kept !== $records && ! update_option( self::OPTION_NAME, $kept, false ) ) {
 			return;
 		}
