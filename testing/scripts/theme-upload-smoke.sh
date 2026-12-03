@@ -1,0 +1,46 @@
+#!/bin/sh
+set -eu
+
+# All credentials and archives below are disposable fixtures in the isolated stack.
+host="${KILN_MCP_PUBLIC_HOST:-127.0.0.1:8080}"
+port="${host##*:}"
+base="http://127.0.0.1:$port"
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+
+php -r '
+if (!class_exists("ZipArchive")) { fwrite(STDERR, "ZIP support is required.\n"); exit(1); }
+$zip = new ZipArchive();
+if (true !== $zip->open($argv[1], ZipArchive::CREATE | ZipArchive::OVERWRITE)) { exit(1); }
+$zip->addFromString("kiln-upload-fixture/style.css", "/* Theme Name: Kiln Upload Fixture */");
+$zip->addFromString("kiln-upload-fixture/index.php", "<?php // fixture");
+$zip->close();
+' "$work/theme.zip"
+
+curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -c "$work/cookies" -b "$work/cookies" \
+  -d 'log=kiln-admin&pwd=kiln_test_admin_password&wp-submit=Log+In&testcookie=1' \
+  "$base/wp-login.php" -o "$work/login"
+curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -b "$work/cookies" \
+  "$base/wp-admin/tools.php?page=kiln-mcp-theme-approvals" -o "$work/page"
+nonce="$(php -r '$s=file_get_contents($argv[1]); if (preg_match("/name=\"_wpnonce\" value=\"([^\"]+)\"/", $s, $m)) echo $m[1];' "$work/page")"
+if [ -z "$nonce" ]; then
+  echo "M13 upload test could not find an authenticated approval form." >&2
+  exit 1
+fi
+
+curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -b "$work/cookies" \
+  -F "_wpnonce=$nonce" -F 'kiln_mcp_retain_theme_archive=1' \
+  -F "kiln_mcp_theme_archive=@$work/theme.zip;type=application/zip" \
+  "$base/wp-admin/tools.php?page=kiln-mcp-theme-approvals" -o "$work/result"
+
+if ! grep -q 'Scanned ZIP retained' "$work/result"; then
+  echo "M13 multipart ZIP intake did not retain the expected fixture." >&2
+  exit 1
+fi
+digest="$(sha256sum "$work/theme.zip" | cut -d ' ' -f 1)"
+if ! grep -q "$digest" "$work/result"; then
+  echo "M13 multipart ZIP digest did not match the uploaded bytes." >&2
+  exit 1
+fi
+
+echo "M13 multipart upload checks passed."
