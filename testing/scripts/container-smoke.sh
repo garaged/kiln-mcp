@@ -1002,4 +1002,6 @@ foreach ( array( "kiln/list-installed-themes", "kiln/list-categories", "kiln/rea
 }
 '
 
+sh /opt/kiln/scripts/theme-upload-smoke.sh
+
 echo "Container smoke checks passed."
