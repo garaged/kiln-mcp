@@ -33,7 +33,9 @@ It gives WordPress developers a fast, extensible, and security-first way to expo
 | `kiln/create-category` / `kiln/create-tag` | `manage_categories` | idempotent creation of one plain-text standard term; categories require an admitted parent |
 | `kiln/get-active-theme-context` | `edit_theme_options` | active-theme metadata only |
 | `kiln/list-block-templates` / `kiln/list-block-template-parts` | `edit_theme_options` | planned M10: closed pages of at most 20 metadata records |
-| `kiln/list-active-theme-patterns` | `edit_theme_options` | active-theme-only pattern metadata |\n| `kiln/list-pages` | `edit_pages` | planned M11: maximum 20 standard published/draft page metadata records |\n| `kiln/read-page` | `edit_post` for the exact page | planned M11: one standard page as up to 12,000 characters of plain text |
+| `kiln/list-active-theme-patterns` | `edit_theme_options` | active-theme-only pattern metadata |
+| `kiln/list-pages` | `edit_pages` | planned M11: maximum 20 standard published/draft page metadata records |
+| `kiln/read-page` | `edit_post` for the exact page | planned M11: one standard page as up to 12,000 characters of plain text |
 
 The post reader excludes private, scheduled, trashed, password-protected, and custom-post-type content. It removes shortcodes and markup, reports truncation, and labels returned content as untrusted data. It does not expose user identity, comments, revisions, custom fields, media metadata, raw HTML, or generic post properties.
 
@@ -73,6 +75,8 @@ This writes the installable ZIP and SHA-256 sidecar to `dist/`. The host-native 
 
 The [product roadmap](docs/roadmap.md) tracks delivered milestones, the current capability bundle, remaining feature groups, and their security exit gates.
 
-M13's cross-repository offline acceptance criteria are in [the Garaged Circuits integration gate](docs/acceptance/m13-garaged-circuits-offline-integration.md). The future production promotion boundary is defined in the [production installation plan](docs/production-installation-plan.md).\n\nM12's acceptance criteria are in [specs/requirements/m12-page-drafting.md](specs/requirements/m12-page-drafting.md). It adds bounded creation and optimistic-concurrency revision of standard page drafts only; publishing and structural page mutations remain excluded.
+M13's cross-repository offline acceptance criteria are in [the Garaged Circuits integration gate](docs/acceptance/m13-garaged-circuits-offline-integration.md). The future production promotion boundary is defined in the [production installation plan](docs/production-installation-plan.md).
+
+M12's acceptance criteria are in [specs/requirements/m12-page-drafting.md](specs/requirements/m12-page-drafting.md). It adds bounded creation and optimistic-concurrency revision of standard page drafts only; publishing and structural page mutations remain excluded.
 
 M10's acceptance criteria are in [specs/requirements/m10-theme-context-discovery.md](specs/requirements/m10-theme-context-discovery.md). It adds read-only, bounded active-theme planning context without exposing theme source, configuration, files, URLs, patterns outside the active theme, or any theme/site mutation.
