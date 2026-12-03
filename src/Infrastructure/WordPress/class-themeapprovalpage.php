@@ -87,7 +87,7 @@ final class ThemeApprovalPage {
 			</form>
 			<form method="post" enctype="multipart/form-data">
 				<?php wp_nonce_field( self::NONCE_ACTION ); ?>
-				<table class="form-table"
+				<table class="form-table" role="presentation">
 					<tr>
 						<th scope="row"><label for="kiln-mcp-theme-archive"><?php esc_html_e( 'Theme ZIP', 'kiln-mcp' ); ?></label></th>
 						<td><input accept=".zip,application/zip" id="kiln-mcp-theme-archive" name="kiln_mcp_theme_archive" type="file" /></td>
@@ -310,19 +310,12 @@ final class ThemeApprovalPage {
 	private function retain_uploaded_archive(): array {
 		check_admin_referer( self::NONCE_ACTION );
 
-		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- wp_handle_upload requires WordPress' original upload metadata; each admitted scalar is normalized below.
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- The PHP upload metadata is validated before its temporary file is passed to the artifact store.
 		$uploaded_file = isset( $_FILES['kiln_mcp_theme_archive'] ) ? wp_unslash( $_FILES['kiln_mcp_theme_archive'] ) : null;
 		$name          = is_array( $uploaded_file ) && isset( $uploaded_file['name'] ) && is_string( $uploaded_file['name'] ) ? sanitize_file_name( $uploaded_file['name'] ) : '';
 		$tmp_name      = is_array( $uploaded_file ) && isset( $uploaded_file['tmp_name'] ) && is_string( $uploaded_file['tmp_name'] ) ? sanitize_text_field( $uploaded_file['tmp_name'] ) : '';
 		$size          = is_array( $uploaded_file ) && isset( $uploaded_file['size'] ) ? absint( $uploaded_file['size'] ) : 0;
 		$error         = is_array( $uploaded_file ) && isset( $uploaded_file['error'] ) ? absint( $uploaded_file['error'] ) : 1;
-		$file          = array(
-			'name'     => $name,
-			'type'     => 'application/zip',
-			'tmp_name' => $tmp_name,
-			'error'    => $error,
-			'size'     => $size,
-		);
 		if ( '' === $name
 			|| '' === $tmp_name
 			|| 0 !== $error
@@ -335,35 +328,8 @@ final class ThemeApprovalPage {
 			);
 		}
 
-		if ( ! function_exists( 'wp_handle_upload' ) ) {
-			$wordpress_root = defined( 'ABSPATH' ) ? constant( 'ABSPATH' ) : null;
-			if ( ! is_string( $wordpress_root ) || '' === $wordpress_root ) {
-				return array(
-					'type'    => 'error',
-					'message' => __( 'The local theme ZIP could not be accepted.', 'kiln-mcp' ),
-				);
-			}
-
-			require_once $wordpress_root . 'wp-admin/includes/file.php';
-		}
-
-		$uploaded = wp_handle_upload(
-			$file,
-			array(
-				'test_form' => false,
-				'mimes'     => array( 'zip' => 'application/zip' ),
-			)
-		);
-		if ( ! isset( $uploaded['file'] ) ) {
-			return array(
-				'type'    => 'error',
-				'message' => __( 'The local theme ZIP could not be accepted.', 'kiln-mcp' ),
-			);
-		}
-
-		$artifact = $this->artifact_store->retain( $uploaded['file'] );
+		$artifact = $this->artifact_store->retain( $tmp_name );
 		if ( null === $artifact ) {
-			wp_delete_file( $uploaded['file'] );
 			return array(
 				'type'    => 'error',
 				'message' => __( 'The local theme ZIP was refused by Kiln safety checks.', 'kiln-mcp' ),
