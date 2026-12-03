@@ -1037,4 +1037,7 @@ if (is_wp_error($result) || wp_get_theme()->get_stylesheet() !== $before || !is_
 
 sh /opt/kiln/scripts/theme-upload-smoke.sh
 
+# Inspect the shared WordPress installation independently of the HTTP response.
+wp theme is-installed kiln-upload-fixture --allow-root --path="$wp_path"
+
 echo "Container smoke checks passed."
