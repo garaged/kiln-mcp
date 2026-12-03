@@ -17,6 +17,7 @@ $zip->addFromString("kiln-upload-fixture/index.php", "<?php // fixture");
 $zip->close();
 ' "$work/theme.zip"
 
+curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -c "$work/cookies" "$base/wp-login.php" -o "$work/login-page"
 curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -c "$work/cookies" -b "$work/cookies" \
   -d 'log=kiln-admin&pwd=kiln_test_admin_password&wp-submit=Log+In&testcookie=1' \
   "$base/wp-login.php" -o "$work/login"
