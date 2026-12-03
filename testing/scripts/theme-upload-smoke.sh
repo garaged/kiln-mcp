@@ -44,4 +44,30 @@ if ! grep -q "$digest" "$work/result"; then
   exit 1
 fi
 
+# The same authenticated endpoint must reject executable patterns and invalid nonces.
+php -r '
+$zip = new ZipArchive();
+if (true !== $zip->open($argv[1], ZipArchive::CREATE | ZipArchive::OVERWRITE)) { exit(1); }
+$zip->addFromString("kiln-bad/style.css", "/* Theme Name: Rejected Fixture */");
+$zip->addFromString("kiln-bad/functions.php", "<?php eval( \\$payload );");
+$zip->close();
+' "$work/rejected.zip"
+curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -b "$work/cookies" \
+  -F "_wpnonce=$nonce" -F 'kiln_mcp_retain_theme_archive=1' \
+  -F "kiln_mcp_theme_archive=@$work/rejected.zip;type=application/zip" \
+  "$base/wp-admin/tools.php?page=kiln-mcp-theme-approvals" -o "$work/rejected"
+if ! grep -q 'refused by Kiln safety checks' "$work/rejected" || grep -q 'Scanned ZIP retained' "$work/rejected"; then
+  echo "M13 accepted the rejected PHP fixture." >&2
+  exit 1
+fi
+
+curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -b "$work/cookies" \
+  -F '_wpnonce=invalid' -F 'kiln_mcp_retain_theme_archive=1' \
+  -F "kiln_mcp_theme_archive=@$work/theme.zip;type=application/zip" \
+  "$base/wp-admin/tools.php?page=kiln-mcp-theme-approvals" -o "$work/bad-nonce"
+if grep -q 'Scanned ZIP retained' "$work/bad-nonce"; then
+  echo "M13 accepted a ZIP with an invalid nonce." >&2
+  exit 1
+fi
+
 echo "M13 multipart upload checks passed."
