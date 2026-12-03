@@ -17,5 +17,20 @@ add_action( 'admin_post_kiln_test_install', function () {
 	);
 	$ability = wp_get_ability( 'kiln/install-uploaded-theme' );
 	$result = $ability ? $ability->execute( $input ) : new WP_Error( 'missing', 'Missing ability' );
-	wp_die( is_wp_error( $result ) ? 'INSTALL_REFUSED' : 'INSTALL_SUCCEEDED' );
+	if ( is_wp_error( $result ) ) {
+		wp_die( 'INSTALL_REFUSED' );
+	}
+
+	$store = new \KilnMcp\Infrastructure\WordPress\ThemeApprovalStore();
+	if ( $store->consume(
+		\KilnMcp\Capability\ThemeManagement\ThemeAction::INSTALL_UPLOADED_ZIP,
+		$input['target'],
+		$input['identity'],
+		$input['expected_active_stylesheet'],
+		$input['approval_token']
+	) ) {
+		wp_die( 'APPROVAL_REPLAY_ACCEPTED' );
+	}
+
+	wp_die( 'INSTALL_SUCCEEDED' );
 } );
