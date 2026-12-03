@@ -18,7 +18,11 @@ Expected result: preflight identifies the intended local Docker context and arch
 
 In a separate disposable WordPress process, define `KILN_MCP_READ_ONLY` as boolean `true` before Kiln loads. Confirm that read abilities are registered, effect and extension abilities are absent from the WordPress registry and MCP discovery, and approval pages are absent. Record the exact commit and result. Audit receipts can still update local metadata; other plugins are outside this profile.
 
-## Garaged Circuits integration\n\nBefore considering M13 accepted, complete the separate [offline Garaged Circuits integration gate](m13-garaged-circuits-offline-integration.md). It uses only a reviewed, checksummed theme release in the existing localhost-only trusted K3s staging workflow.\n\n## Local administrator flow
+## Garaged Circuits integration
+
+Before considering M13 accepted, complete the separate [offline Garaged Circuits integration gate](m13-garaged-circuits-offline-integration.md). It uses only a reviewed, checksummed theme release in the existing localhost-only trusted K3s staging workflow.
+
+## Local administrator flow
 
 Use only a disposable local WordPress site and an administrator account.
 
