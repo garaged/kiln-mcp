@@ -71,6 +71,31 @@ if ! grep -q 'INSTALL_SUCCEEDED' "$work/first" || ! grep -q 'INSTALL_REFUSED' "$
   exit 1
 fi
 
+# Expire the retained fixture, then prove the next valid upload prunes its bytes.
+curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -b "$work/cookies" \
+  --data-urlencode 'action=kiln_test_expire_artifact' --data-urlencode "_wpnonce=$nonce" \
+  --data-urlencode "artifact=$artifact" "$base/wp-admin/admin-post.php" -o "$work/expire"
+if ! grep -q 'ARTIFACT_EXPIRED' "$work/expire"; then
+  echo "M13 could not expire the stored fixture." >&2
+  exit 1
+fi
+curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -b "$work/cookies" \
+  -F "_wpnonce=$nonce" -F 'kiln_mcp_retain_theme_archive=1' \
+  -F "kiln_mcp_theme_archive=@$work/theme.zip;type=application/zip" \
+  "$base/wp-admin/tools.php?page=kiln-mcp-theme-approvals" -o "$work/reupload"
+if ! grep -q 'Scanned ZIP retained' "$work/reupload"; then
+  echo "M13 could not retain a new ZIP during cleanup." >&2
+  exit 1
+fi
+curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -b "$work/cookies" \
+  --data-urlencode 'action=kiln_test_expire_artifact' --data-urlencode "_wpnonce=$nonce" \
+  --data-urlencode "artifact=$artifact" --data-urlencode 'check_removed=1' \
+  "$base/wp-admin/admin-post.php" -o "$work/removed"
+if ! grep -q 'ARTIFACT_REMOVED' "$work/removed"; then
+  echo "M13 did not remove the expired artifact bytes." >&2
+  exit 1
+fi
+
 # The same authenticated endpoint must reject executable patterns and invalid nonces.
 php -r '
 $zip = new ZipArchive();
