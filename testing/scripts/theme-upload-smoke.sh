@@ -44,6 +44,33 @@ if ! grep -q "$digest" "$work/result"; then
   exit 1
 fi
 
+# Issue approval locally, then invoke the real install ability inside WordPress.
+artifact="$(php -r '$s=file_get_contents($argv[1]); if (preg_match("/Artifact ID: ([a-f0-9]{32})/", $s, $m)) echo $m[1];' "$work/result")"
+if [ -z "$artifact" ]; then
+  echo "M13 did not return an artifact identifier." >&2
+  exit 1
+fi
+curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -b "$work/cookies" \
+  --data-urlencode "_wpnonce=$nonce" --data-urlencode 'kiln_mcp_issue_theme_install_approval=1' \
+  --data-urlencode 'kiln_mcp_install_stylesheet=kiln-upload-fixture' \
+  --data-urlencode "kiln_mcp_artifact_id=$artifact" --data-urlencode "kiln_mcp_artifact_digest=$digest" \
+  "$base/wp-admin/tools.php?page=kiln-mcp-theme-approvals" -o "$work/approval"
+token="$(php -r '$s=file_get_contents($argv[1]); if (preg_match("/One-time approval token \\(copy now\\): ([a-f0-9]{64})/", $s, $m)) echo $m[1];' "$work/approval")"
+if [ -z "$token" ]; then
+  echo "M13 could not issue an install approval for the uploaded fixture." >&2
+  exit 1
+fi
+for attempt in first replay; do
+  curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -b "$work/cookies" \
+    --data-urlencode 'action=kiln_test_install' --data-urlencode "_wpnonce=$nonce" \
+    --data-urlencode "identity=$digest" --data-urlencode "artifact=$artifact" --data-urlencode "token=$token" \
+    "$base/wp-admin/admin-post.php" -o "$work/$attempt"
+done
+if ! grep -q 'INSTALL_SUCCEEDED' "$work/first" || ! grep -q 'INSTALL_REFUSED' "$work/replay"; then
+  echo "M13 ZIP installation or replay refusal failed." >&2
+  exit 1
+fi
+
 # The same authenticated endpoint must reject executable patterns and invalid nonces.
 php -r '
 $zip = new ZipArchive();
