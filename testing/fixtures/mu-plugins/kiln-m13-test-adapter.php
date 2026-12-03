@@ -7,7 +7,7 @@ add_action( 'admin_post_kiln_test_install', function () {
 	if ( ! current_user_can( 'manage_options' ) ) {
 		wp_die( 'Denied', '', array( 'response' => 403 ) );
 	}
-	check_admin_referer( 'kiln_test_install' );
+	check_admin_referer( 'kiln_mcp_issue_theme_approval' );
 	$input = array(
 		'target' => 'kiln-upload-fixture',
 		'identity' => sanitize_text_field( wp_unslash( $_POST['identity'] ?? '' ) ),
