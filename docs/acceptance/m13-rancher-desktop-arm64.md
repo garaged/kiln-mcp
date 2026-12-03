@@ -22,6 +22,12 @@ In a separate disposable WordPress process, define `KILN_MCP_READ_ONLY` as boole
 
 Before considering M13 accepted, complete the separate [offline Garaged Circuits integration gate](m13-garaged-circuits-offline-integration.md). It uses only a reviewed, checksummed theme release in the existing localhost-only trusted K3s staging workflow.
 
+## Private ZIP staging prerequisites
+
+The draft upload path requires `KILN_MCP_PRIVATE_ARTIFACT_DIR` to name an existing directory outside both the WordPress root and the web server's document root. The PHP worker must own it, with mode 0700. Configure it before WordPress boots; do not place it under uploads. An unset or inadmissible directory causes ZIP intake to fail closed.
+
+**Automated coverage is incomplete:** a real multipart upload, failure cleanup, storage limits and HTTP non-disclosure must be verified in disposable CI containers before this flow can pass acceptance. A path outside the document root alone does not prove it is unreachable through a server alias or another service. Verify server mappings and temporary upload storage in the target environment. Do not use this draft workflow on production.
+
 ## Local administrator flow
 
 Use only a disposable local WordPress site and an administrator account.
