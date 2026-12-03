@@ -49,7 +49,7 @@ php -r '
 $zip = new ZipArchive();
 if (true !== $zip->open($argv[1], ZipArchive::CREATE | ZipArchive::OVERWRITE)) { exit(1); }
 $zip->addFromString("kiln-bad/style.css", "/* Theme Name: Rejected Fixture */");
-$zip->addFromString("kiln-bad/functions.php", "<?php eval( \\$payload );");
+$zip->addFromString("kiln-bad/functions.php", "<?php eval( " . chr(36) . "payload );");
 $zip->close();
 ' "$work/rejected.zip"
 curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -b "$work/cookies" \
