@@ -17,4 +17,4 @@ COPY kiln-mcp.php /opt/kiln/plugin/kiln-mcp.php
 COPY src /opt/kiln/plugin/src
 COPY testing/scripts /opt/kiln/scripts
 COPY testing/fixtures /opt/kiln/fixtures
-RUN chmod 0555 /opt/kiln/scripts/*.sh
+RUN chmod 0555 /opt/kiln/scripts/*.sh && install -d -m 0700 -o www-data -g www-data /opt/kiln-private
