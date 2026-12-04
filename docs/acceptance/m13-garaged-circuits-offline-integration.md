@@ -14,6 +14,15 @@ activation, immediate rollback, and failed-frontend recovery. The exact
 Garaged Circuits artifact and K3s staging path remain distinct acceptance gates;
 synthetic fixture evidence is not a substitute for the reviewed theme artifact.
 
+The Garaged Circuits CI package job also runs Kiln's real archive and
+stylesheet-root scanner from pinned Kiln commit
+`0e7f59a87739d62fbc9bad0d6a3da719ac8dbbce` against its packaged theme.
+[Theme CI run 47357044811](https://github.com/garaged/garaged-circuits/actions/runs/47357044811)
+passed that scan. This is compatibility evidence for that packaged CI build
+and scanner revision; it does not establish that another downloaded archive
+has the same digest or that Kiln installed it.
+
+
 ## Required inputs
 
 - a clean checkout of this Kiln branch;
