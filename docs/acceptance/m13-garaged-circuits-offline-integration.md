@@ -5,14 +5,9 @@ Garaged Circuits theme artifact through Kiln M13. It is intentionally local
 only and never uses a production backup, production credentials, or a
 network-accessible test endpoint.
 
-## Status: blocked pending integration work
+## Status: synthetic integration implemented in draft; runtime acceptance pending
 
-The current K3s restore installs and activates the reviewed Git HEAD theme;
-it has no supported input for separate Kiln/MCP Adapter plugin artifacts or a
-clean absent-theme fixture. This checklist describes the target, not an
-available end-to-end procedure. Add and verify an explicit artifact injection
-path and start with a different active fixture and `garaged-circuits` absent.
-Do not bypass staging isolation or modify its existing namespace by hand.
+[Garaged Circuits draft PR #7](https://github.com/garaged/garaged-circuits/pull/7) adds a separate synthetic-only `kiln-smoke` mode, stacked on its draft K3s staging PR #5. It verifies and snapshots three reviewed local ZIP artifacts, installs only the two admitted plugin roots, and starts with Garaged Circuits absent. It keeps the existing restricted Pod, deny-all network policy, canary probes, and localhost-only forwarding. The trusted-backup restore remains unchanged. Check PR #7 CI before manual use; no live Rancher Desktop acceptance is claimed.
 
 The disposable real-WordPress smoke suite now exercises approved ZIP installation,
 activation, immediate rollback, and failed-frontend recovery. The exact
@@ -40,10 +35,13 @@ or a database/archive from the former compromised server.
    independently classified known-good current backup under Garaged Circuits'
    trusted staging policy, with live containment probes passing before import.
    That is a separate run from the synthetic no-production-data baseline.
-4. Using a future supported staging adapter, install Kiln and the official
-   MCP Adapter from separately verified local artifacts. Begin with a fixture
-   theme active and `garaged-circuits` absent. The current restore command does
-   not provide this mode.
+4. Check out the reviewed Garaged Circuits integration branch
+   `feature/kiln-m13-synthetic-integration`. Run its documented `kiln-smoke
+   --reviewed-artifacts` command with the Kiln release ZIP, official MCP
+   Adapter ZIP and reviewed theme release ZIP, each with its separately
+   verified SHA-256. This mode accepts no backups. Begin with a different
+   fixture theme active and `garaged-circuits` absent; do not install the
+   theme by WP-CLI.
 5. Upload the verified theme ZIP using **Tools → Kiln MCP theme approvals**.
    The upload must scan cleanly, then issue one opaque artifact ID and digest.
 6. Issue the exact local ZIP installation approval, invoke only the matching
@@ -67,4 +65,4 @@ configuration, or production data.
 
 ## Reviewed upstream staging dependency (2026-12-04)
 
-The Kubernetes backend is currently on [Garaged Circuits draft PR #5](https://github.com/garaged/garaged-circuits/pull/5), head `252a6bf19cbaeffe57ff6e4b5ad8c5cd2b42ae36`, not on main. Its trusted-restore configuration explicitly sets `DISALLOW_FILE_MODS=true`, denies ingress and egress, installs only the reviewed Git HEAD theme, and clears plugin activation. Do not weaken that mode to exercise Kiln. A separate, synthetic-only integration mode must preserve the restricted Pod, deny-all policy, containment canaries, localhost-only browser forwarding and teardown, while explicitly admitting two independently verified plugin artifacts and enabling narrowly scoped native theme modifications only in the disposable fixture. The configured home URL must be reachable from the Pod for the signed health probe without allowing external egress; a localhost port-forward on the host is not automatically reachable inside the Pod. Record the exact staging branch/commit and tested images. The normal trusted-backup mode must remain unchanged. These are unresolved cross-repository implementation gates, not evidence of passing integration.
+The Kubernetes backend is currently on [Garaged Circuits draft PR #5](https://github.com/garaged/garaged-circuits/pull/5), head `252a6bf19cbaeffe57ff6e4b5ad8c5cd2b42ae36`, not on main. Its trusted-restore configuration explicitly sets `DISALLOW_FILE_MODS=true`, denies ingress and egress, installs only the reviewed Git HEAD theme, and clears plugin activation. Do not weaken that mode to exercise Kiln. A separate, synthetic-only integration mode must preserve the restricted Pod, deny-all policy, containment canaries, localhost-only browser forwarding and teardown, while explicitly admitting two independently verified plugin artifacts and enabling narrowly scoped native theme modifications only in the disposable fixture. The configured home URL must be reachable from the Pod for the signed health probe without allowing external egress; a localhost port-forward on the host is not automatically reachable inside the Pod. Record the exact staging branch/commit and tested images. The normal trusted-backup mode must remain unchanged. The separate synthetic mode is implemented in draft PR #7; runtime containment, exact-artifact acceptance, and teardown are still unverified. These are acceptance gates, not evidence of passing integration.

@@ -466,3 +466,5 @@ requirements:
       - src/Infrastructure/WordPress/class-kilnmcpserverregistrar.php
       - tests/Unit/KilnMcpServerRegistrarTest.php
       - testing/scripts/container-smoke.sh
+      - testing/scripts/hardened-profile-setup.sh
+      - testing/scripts/hardened-profile-smoke.sh

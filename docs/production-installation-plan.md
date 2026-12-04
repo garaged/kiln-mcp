@@ -87,3 +87,7 @@ production. It must first define its own backup checkpoint, reviewed theme
 artifact, one-time local approval, operator, rollback path, and post-change
 verification. The initial production Kiln deployment requires the read-only profile and
 independent verification of the active configuration and available abilities.
+
+## M13 synthetic and production-profile separation
+
+The cross-repository synthetic K3s mode is developed in Garaged Circuits draft PR #7. Native file modifications are enabled only in that disposable, no-backup mode; its ordinary trusted-backup staging and production settings are unchanged. Kiln's CI also exercises an approximation of the production-profile filesystem boundary and actual authenticated HTTP read-only membership after the mutable suite. Neither proves the real hardened Nginx/PHP-FPM server configuration, alias behavior, HTTPS/proxy controls, or administrator-controlled installation procedure. Validate those separately with reviewed artifacts in hardened staging. Do not relax production ownership or `DISALLOW_FILE_MODS` to enable M13 effects.
