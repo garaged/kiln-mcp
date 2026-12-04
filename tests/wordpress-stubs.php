@@ -597,3 +597,7 @@ class Theme_Upgrader {
 		return true;
 	}
 }
+
+function wp_cache_delete( string $key, string $group = '' ): bool {
+	return true;
+}

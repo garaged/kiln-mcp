@@ -50,6 +50,14 @@ if [ -z "$artifact" ]; then
   echo "M13 did not return an artifact identifier." >&2
   exit 1
 fi
+# The same local lock must refuse competing readers/writers and release on exceptions.
+curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -b "$work/cookies" \
+  --data-urlencode 'action=kiln_test_artifact_lock' --data-urlencode "_wpnonce=$nonce" \
+  "$base/wp-admin/admin-post.php" -o "$work/lock"
+if ! grep -q 'ARTIFACT_LOCK_PASSED' "$work/lock"; then
+  echo "M13 artifact contention or recovery failed." >&2
+  exit 1
+fi
 # A same-digest symlink or broadly readable package must not be eligible.
 curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -b "$work/cookies" \
   --data-urlencode 'action=kiln_test_artifact_privacy' --data-urlencode "_wpnonce=$nonce" \

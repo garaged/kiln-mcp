@@ -46,3 +46,6 @@ Do not use production credentials, a publicly exposed Docker listener, an arbitr
 
 ## Private artifact regression
 The automated multipart suite must verify that a retained ZIP has mode 0600, that a same-digest package changed to mode 0644 is refused, that a same-digest symlink is refused, that a staging directory changed to mode 0755 is refused, and that the original restored private file remains eligible. The test adapter is disposable-only. Confirm the suite passes at the acceptance commit; HTTP alias exposure and concurrent lifecycle behavior remain separate release gates.
+
+## Artifact concurrency acceptance
+The disposable multipart suite must prove that a second lock acquisition is refused without entering its callback and that the lock is reusable after an exception. Run the complete upload/install/expiry flow with serialization enabled. Verify the target is a single-host local filesystem supporting advisory locks; do not assume support on a shared or network filesystem.

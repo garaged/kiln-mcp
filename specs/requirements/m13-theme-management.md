@@ -23,3 +23,6 @@ When `KILN_MCP_READ_ONLY` is strictly `true` before plugin bootstrap, Kiln shall
 
 ## Private artifact storage invariant (REQ-M13-002, REQ-M13-006)
 Retained archives shall be regular, non-symbolic-link files with mode 0600 in a directory of mode 0700 outside the WordPress and document roots. Artifact lookup shall refuse an unsafe file even when its digest matches. This invariant does not establish HTTP non-disclosure through server aliases or protect against a compromised PHP worker; those remain separate deployment and concurrency gates.
+
+## Local artifact concurrency (REQ-M13-002, REQ-M13-006)
+Cooperating Kiln upload and installation operations shall acquire one non-blocking exclusive advisory lock in the validated local directory. Installation shall retain the lock through revalidation and the native upgrader call; contention shall fail closed without consuming an install approval. A failed prune shall prevent further retention. The lock shall release on exceptions and process exit. This is a single-host local-filesystem contract, not a distributed lock or a guarantee against other software modifying files or theme state.

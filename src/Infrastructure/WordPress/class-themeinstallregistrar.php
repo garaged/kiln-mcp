@@ -98,6 +98,18 @@ final class ThemeInstallRegistrar {
 	 * @return array<string, string>|WP_Error Fixed result or refusal.
 	 */
 	public function install_theme( array $input ): array|WP_Error {
+		$result = $this->artifact_store->with_lock( fn(): array|WP_Error => $this->install_locked( $input ) );
+
+		return $result ?? $this->deny( 'artifact_store_busy', 'kiln_theme_effect_failed' );
+	}
+
+	/**
+	 * Holds the artifact lock through scan, approval consumption and native installation.
+	 *
+	 * @param array<string, mixed> $input Closed ability input.
+	 * @return array<string, string>|WP_Error Fixed result or refusal.
+	 */
+	private function install_locked( array $input ): array|WP_Error {
 		$permission = $this->can_install_theme( $input );
 		if ( $permission instanceof WP_Error ) {
 			return $permission;

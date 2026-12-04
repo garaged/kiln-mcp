@@ -111,3 +111,32 @@ add_action( 'admin_post_kiln_test_artifact_privacy', function () {
 	}
 	wp_die( $mode_refused && $link_refused && $directory_refused && null !== $store->path_for( $id, $digest ) ? 'ARTIFACT_PRIVACY_PASSED' : 'ARTIFACT_PRIVACY_FAILED' );
 } );
+
+/* Deterministic contention and exceptional-release checks in disposable WordPress. */
+add_action( 'admin_post_kiln_test_artifact_lock', function () {
+	if ( ! current_user_can( 'manage_options' ) ) {
+		wp_die( 'Denied', '', array( 'response' => 403 ) );
+	}
+	check_admin_referer( 'kiln_mcp_issue_theme_approval' );
+	$store = new \KilnMcp\Infrastructure\WordPress\ThemeArtifactStore();
+	$entered = false;
+	$outer = $store->with_lock( function () use ( $store, &$entered ) {
+		return null === $store->with_lock( function () use ( &$entered ) {
+			$entered = true;
+			return true;
+		} );
+	} );
+	if ( true !== $outer || $entered ) {
+		wp_die( 'ARTIFACT_LOCK_FAILED' );
+	}
+	try {
+		$store->with_lock( function () {
+			throw new RuntimeException( 'Disposable lock fixture' );
+		} );
+	} catch ( RuntimeException $exception ) {
+		if ( 'Disposable lock fixture' !== $exception->getMessage() ) {
+			wp_die( 'ARTIFACT_LOCK_FAILED' );
+		}
+	}
+	wp_die( true === $store->with_lock( static fn() => true ) ? 'ARTIFACT_LOCK_PASSED' : 'ARTIFACT_LOCK_FAILED' );
+} );

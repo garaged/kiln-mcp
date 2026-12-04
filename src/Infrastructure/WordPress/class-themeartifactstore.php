@@ -40,10 +40,70 @@ final class ThemeArtifactStore {
 			return null;
 		}
 
-		$this->prune();
+		return $this->with_lock( fn(): ?array => $this->retain_locked( $uploaded_path, $digest, $directory ) );
+	}
+
+	/**
+	 * Serializes cooperating local artifact writers and installation readers.
+	 *
+	 * @template T
+	 * @param callable(): T $operation Internal operation, never client-supplied.
+	 * @return T|null Operation result, or null when the lock is unavailable.
+	 */
+	public function with_lock( callable $operation ): mixed {
+		$directory = $this->directory();
+		if ( null === $directory ) {
+			return null;
+		}
+
+		$lock_path = $directory . '/.kiln-artifacts.lock';
+		clearstatcache( true, $lock_path );
+		if ( is_link( $lock_path ) || ( file_exists( $lock_path ) && ! is_file( $lock_path ) ) ) {
+			return null;
+		}
+
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- Native local advisory lock; the WordPress filesystem abstraction cannot lock.
+		$handle = fopen( $lock_path, 'c+b' );
+		if ( false === $handle ) {
+			return null;
+		}
+
+		try {
+			if ( ! flock( $handle, LOCK_EX | LOCK_NB ) ) {
+				return null;
+			}
+
+			// Refresh potentially cached metadata after acquiring the cross-request lock.
+			wp_cache_delete( self::OPTION_NAME, 'options' );
+			wp_cache_delete( 'notoptions', 'options' );
+
+			return $operation();
+		} finally {
+			// Closing releases the lock even if the operation throws.
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Close the native advisory lock handle.
+			fclose( $handle );
+		}
+	}
+
+	/**
+	 * Stores a scanned archive while the local writer lock is held.
+	 *
+	 * @param string $uploaded_path PHP HTTP upload temporary filename.
+	 * @param string $digest        Exact SHA-256 digest.
+	 * @param string $directory     Validated private directory.
+	 * @return array{id: string, digest: string}|null Retained reference or refusal.
+	 */
+	private function retain_locked( string $uploaded_path, string $digest, string $directory ): ?array {
+		if ( ! $this->prune() ) {
+			return null;
+		}
 
 		$id          = bin2hex( random_bytes( 16 ) );
 		$destination = $directory . '/' . $id . '.zip';
+		if ( file_exists( $destination ) || is_link( $destination ) ) {
+			return null;
+		}
+
 		// HTTP uploads must be moved directly from PHP's temporary upload into the configured private directory.
 		if ( ! move_uploaded_file( $uploaded_path, $destination ) ) {
 			return null;
@@ -62,7 +122,6 @@ final class ThemeArtifactStore {
 			'digest'     => $digest,
 			'created_at' => time(),
 		);
-		$records   = array_slice( $records, -self::MAX_ARTIFACTS );
 
 		if ( ! update_option( self::OPTION_NAME, $records, false ) ) {
 			wp_delete_file( $destination );
@@ -119,9 +178,9 @@ final class ThemeArtifactStore {
 	/**
 	 * Drops expired bounded records and their deterministic local package files.
 	 *
-	 * @return void
+	 * @return bool Whether cleanup and metadata persistence succeeded.
 	 */
-	private function prune(): void {
+	private function prune(): bool {
 		$records  = $this->records();
 		$eligible = array_values(
 			array_filter(
@@ -130,20 +189,24 @@ final class ThemeArtifactStore {
 			)
 		);
 		$kept     = array_slice( $eligible, -self::MAX_ARTIFACTS + 1 );
-		if ( $kept !== $records && ! update_option( self::OPTION_NAME, $kept, false ) ) {
-			return;
-		}
-
 		$ids       = array_column( $kept, 'id' );
 		$directory = $this->directory();
 		if ( null === $directory ) {
-			return;
+			return false;
 		}
+
 		foreach ( $records as $record ) {
 			if ( ! in_array( $record['id'], $ids, true ) ) {
-				wp_delete_file( $directory . '/' . $record['id'] . '.zip' );
+				$path = $directory . '/' . $record['id'] . '.zip';
+				wp_delete_file( $path );
+				clearstatcache( true, $path );
+				if ( file_exists( $path ) || is_link( $path ) ) {
+					return false;
+				}
 			}
 		}
+
+		return $kept === $records || update_option( self::OPTION_NAME, $kept, false );
 	}
 
 	/**

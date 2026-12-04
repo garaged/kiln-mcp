@@ -16,3 +16,6 @@ A site operator may set `KILN_MCP_READ_ONLY` to boolean `true` before bootstrap.
 
 ## Private artifact storage hardening
 Require 0700 staging directories and 0600 regular packages; refuse symlink substitution and unsafe package permissions before digest reads. Exercise these invariants using the authenticated disposable WordPress multipart upload flow. Server aliases, concurrent lifecycle operations, and recovery remain separate gates.
+
+## Serialized artifact lifecycle
+The local ZIP upload and install paths share a non-blocking filesystem advisory lock. Hold it through metadata changes, scan revalidation, approval consumption, and native installation. Abort retention on cleanup failure and test contention and exception release in disposable WordPress. Distributed filesystems and concurrent non-Kiln modifications remain outside this guarantee.
