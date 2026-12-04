@@ -52,3 +52,6 @@ The disposable multipart suite must prove that a second lock acquisition is refu
 
 ## Frontend health acceptance
 The disposable real-WordPress suite shall exercise successful activation and rollback through an actual independent frontend request and a fixture 503 during activation, verifying restoration, one-time approval consumption, and absence of a success record. Separately verify that the production-style staging site can reach its own configured home URL without redirection, with TLS validation, and that cache/proxy layers pass the fresh signed probe. A failed or unverifiable recovery is a release blocker; the homepage probe alone is not a complete site smoke test.
+
+## Catalog fixture acceptance
+The disposable real WordPress suite shall exercise actual native theme installation and update using deterministic catalog metadata and locally generated versioned ZIPs. Confirm wrong version refusal, replay refusal, resulting installed versions, and preservation of the active theme. The fixture intercepts download transport only in the disposable test adapter; live WordPress.org catalog and package availability remain a separate operator integration gate.

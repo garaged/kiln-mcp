@@ -664,3 +664,15 @@ function wp_remote_retrieve_body( array $response ): string {
 
 function nocache_headers(): void {
 }
+
+/** @param callable $callback Filter callback. */
+function add_filter( string $hook, callable $callback, int $priority = 10, int $accepted_args = 1 ): bool {
+	$GLOBALS['kiln_mcp_test_filter'] = $callback;
+	return true;
+}
+
+/** @param callable $callback Filter callback. */
+function remove_filter( string $hook, callable $callback, int $priority = 10 ): bool {
+	unset( $GLOBALS['kiln_mcp_test_filter'] );
+	return true;
+}

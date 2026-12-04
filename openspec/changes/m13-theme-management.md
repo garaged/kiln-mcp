@@ -22,3 +22,6 @@ The local ZIP upload and install paths share a non-blocking filesystem advisory 
 
 ## Independent frontend probe
 After an approved switch, verify a separate uncached homepage response using a signed challenge and theme-bound opaque response marker. Refuse redirects, failures, empty responses and mismatched markers. Restore and verify the previous active theme on failure. The real WordPress container fixture remaps only the test-runner URL to the web container and exercises a 503 failure. No production transport override is added.
+
+## Native catalog effect verification
+Reject catalog installation over an existing target, verify installed version identity after both native effects, and bind the native update download to the previously admitted exact official package URL. Exercise catalog metadata and download transport through disposable local fixtures only; production code continues to use native WordPress.org integration.

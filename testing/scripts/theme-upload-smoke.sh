@@ -139,4 +139,14 @@ if grep -q 'Scanned ZIP retained' "$work/bad-nonce"; then
   exit 1
 fi
 
-echo "M13 multipart upload checks passed."
+# Native WordPress.org install and update with local deterministic catalog fixtures.
+curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -b "$work/cookies" \
+  --data-urlencode 'action=kiln_test_catalog' --data-urlencode "_wpnonce=$nonce" \
+  "$base/wp-admin/admin-post.php" -o "$work/catalog"
+if ! grep -q 'CATALOG_EFFECTS_PASSED' "$work/catalog"; then
+  echo "M13 native catalog installation or update failed." >&2
+  grep -o 'CATALOG_[A-Z_]*' "$work/catalog" | head -n 1 >&2 || true
+  exit 1
+fi
+
+echo "M13 multipart upload and catalog checks passed."

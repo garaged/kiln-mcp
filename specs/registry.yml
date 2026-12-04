@@ -441,6 +441,7 @@ requirements:
       - testing/scripts/container-smoke.sh
       - tests/Unit/ThemeRollbackRegistrarTest.php
       - tests/Unit/ThemeUpdateRegistrarTest.php
+      - testing/scripts/theme-upload-smoke.sh
   - id: REQ-M13-005
     source: specs/requirements/m13-theme-management.md
     validation:

@@ -103,7 +103,7 @@ final class ThemeUpdateRegistrar {
 
 		$request = ThemeRequest::from_input( ThemeAction::UPDATE, $input );
 		$before  = wp_get_theme()->get_stylesheet();
-		$update  = self::available_update( $request->target );
+		$update  = wp_get_theme( $request->target )->exists() ? self::available_update( $request->target ) : null;
 		if ( null === $update
 			|| ! hash_equals( $update['identity'], $request->identity )
 			|| ! hash_equals( $before, $request->expected_active_stylesheet )
@@ -121,10 +121,21 @@ final class ThemeUpdateRegistrar {
 			return $this->deny( 'upgrader_unavailable', 'kiln_theme_effect_failed' );
 		}
 
-		$upgrader = new \Theme_Upgrader( new \Automatic_Upgrader_Skin() );
-		$result   = $upgrader->upgrade( $request->target, array( 'clear_update_cache' => true ) );
-		$theme    = wp_get_theme( $request->target );
-		if ( true !== $result || ! $theme->exists() ) {
+		$guard = static function ( mixed $reply, string $package ) use ( $update ): mixed {
+			return hash_equals( $update['package'], $package ) ? $reply : new WP_Error( 'kiln_theme_package_changed', __( 'The approved theme package changed.', 'kiln-mcp' ) );
+		};
+
+		// The native upgrader rereads the update transient; bind its download to the approved URL.
+		add_filter( 'upgrader_pre_download', $guard, PHP_INT_MAX, 2 );
+		try {
+			$upgrader = new \Theme_Upgrader( new \Automatic_Upgrader_Skin() );
+			$result   = $upgrader->upgrade( $request->target, array( 'clear_update_cache' => true ) );
+		} finally {
+			remove_filter( 'upgrader_pre_download', $guard, PHP_INT_MAX );
+		}
+
+		$theme = wp_get_theme( $request->target );
+		if ( true !== $result || ! $theme->exists() || ! hash_equals( $request->identity, hash( 'sha256', (string) $theme->get( 'Version' ) ) ) ) {
 			return $this->deny( 'update_failed', 'kiln_theme_effect_failed' );
 		}
 
@@ -140,7 +151,7 @@ final class ThemeUpdateRegistrar {
 	 * Resolves one installed theme's current official update package.
 	 *
 	 * @param string $stylesheet Installed theme stylesheet.
-	 * @return array{identity: string}|null Exact trusted update metadata.
+	 * @return array{identity: string, package: string}|null Exact trusted update metadata.
 	 */
 	public static function available_update( string $stylesheet ): ?array {
 		wp_update_themes();
@@ -158,7 +169,10 @@ final class ThemeUpdateRegistrar {
 			return null;
 		}
 
-		return array( 'identity' => hash( 'sha256', $update['new_version'] ) );
+		return array(
+			'identity' => hash( 'sha256', $update['new_version'] ),
+			'package'  => $update['package'],
+		);
 	}
 
 	/**

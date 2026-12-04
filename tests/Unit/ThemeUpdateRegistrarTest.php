@@ -26,7 +26,7 @@ final class ThemeUpdateRegistrarTest extends TestCase {
 		);
 		$GLOBALS['kiln_mcp_test_site_transient'] = $updates;
 
-		self::assertSame( array( 'identity' => hash( 'sha256', '1.2.3' ) ), ThemeUpdateRegistrar::available_update( 'example' ) );
+		self::assertSame( array( 'identity' => hash( 'sha256', '1.2.3' ), 'package' => 'https://downloads.wordpress.org/theme/example.1.2.3.zip' ), ThemeUpdateRegistrar::available_update( 'example' ) );
 		$updates->response['example']['package'] = 'https://downloads.wordpress.org/theme/other.1.2.3.zip';
 		self::assertNull( ThemeUpdateRegistrar::available_update( 'example' ) );
 		unset( $GLOBALS['kiln_mcp_test_site_transient'] );

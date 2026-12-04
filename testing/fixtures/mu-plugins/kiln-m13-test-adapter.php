@@ -148,3 +148,87 @@ add_action( 'template_redirect', static function () {
 		exit;
 	}
 } );
+
+/* Real native install and update with deterministic local package transport. */
+add_action( 'admin_post_kiln_test_catalog', static function () {
+	if ( ! current_user_can( 'manage_options' ) ) {
+		wp_die( 'Denied', '', array( 'response' => 403 ) );
+	}
+	check_admin_referer( 'kiln_mcp_issue_theme_approval' );
+
+	$slug = 'kiln-catalog-fixture';
+	$version = '1.0.0';
+	$active = wp_get_theme()->get_stylesheet();
+	$store = new \KilnMcp\Infrastructure\WordPress\ThemeApprovalStore();
+	$install = wp_get_ability( 'kiln/install-wordpress-org-theme' );
+	$update = wp_get_ability( 'kiln/update-theme' );
+	if ( ! $install || ! $update || wp_get_theme( $slug )->exists() ) {
+		wp_die( 'CATALOG_FIXTURE_FAILED' );
+	}
+
+	/* The official URL is still checked by production code; only fixture transport is intercepted. */
+	$package_url = static fn( $v ) => 'https://downloads.wordpress.org/theme/' . $slug . '.' . $v . '.zip';
+	add_filter( 'themes_api', static function ( $result, $action, $args ) use ( $slug, &$version, $package_url ) {
+		return 'theme_information' === $action && $slug === ( $args->slug ?? '' )
+			? (object) array( 'slug' => $slug, 'version' => $version, 'download_link' => $package_url( $version ) )
+			: $result;
+	}, 10, 3 );
+	add_filter( 'upgrader_pre_download', static function ( $reply, $package ) use ( $slug, &$version, $package_url ) {
+		if ( $package !== $package_url( $version ) ) {
+			return $reply;
+		}
+		$path = tempnam( sys_get_temp_dir(), 'kiln-catalog-' );
+		$zip = new ZipArchive();
+		if ( false === $path || true !== $zip->open( $path, ZipArchive::CREATE | ZipArchive::OVERWRITE ) ) {
+			return new WP_Error( 'fixture', 'Fixture package unavailable' );
+		}
+		$zip->addFromString( $slug . '/style.css', "/*\nTheme Name: Kiln Catalog Fixture\nVersion: " . $version . "\n*/\n" );
+		$zip->addFromString( $slug . '/index.php', '<?php // disposable fixture' );
+		$zip->close();
+		return $path;
+	}, 10, 2 );
+
+	$identity = hash( 'sha256', $version );
+	$token = $store->issue( \KilnMcp\Capability\ThemeManagement\ThemeAction::INSTALL_WORDPRESS_ORG, $slug, $identity, $active );
+	$input = array( 'target' => $slug, 'identity' => $identity, 'expected_active_stylesheet' => $active, 'approval_token' => $token );
+	$wrong = $input;
+	$wrong['identity'] = str_repeat( '0', 64 );
+	if ( ! is_wp_error( $install->execute( $wrong ) ) || wp_get_theme( $slug )->exists() ) {
+		wp_die( 'CATALOG_WRONG_IDENTITY_ACCEPTED' );
+	}
+	$result = $install->execute( $input );
+	if ( is_wp_error( $result ) || $version !== wp_get_theme( $slug )->get( 'Version' ) || ! is_wp_error( $install->execute( $input ) ) ) {
+		wp_die( 'CATALOG_INSTALL_FAILED' );
+	}
+
+	$version = '2.0.0';
+	$offer_update = true;
+	add_filter( 'pre_site_transient_update_themes', static function () use ( $slug, &$version, &$offer_update, $package_url ) {
+		$checked = array();
+		foreach ( wp_get_themes() as $name => $theme ) {
+			$checked[ $name ] = $theme->get( 'Version' );
+		}
+		return (object) array(
+			'last_checked' => time(),
+			'checked' => $checked,
+			'response' => $offer_update ? array( $slug => array( 'theme' => $slug, 'new_version' => $version, 'package' => $package_url( $version ), 'url' => 'https://wordpress.org/themes/' . $slug . '/' ) ) : array(),
+			'no_update' => array(),
+			'translations' => array(),
+		);
+	} );
+	$identity = hash( 'sha256', $version );
+	$token = $store->issue( 'update', $slug, $identity, $active );
+	$input = array( 'target' => $slug, 'identity' => $identity, 'expected_active_stylesheet' => $active, 'approval_token' => $token );
+	$wrong = $input;
+	$wrong['identity'] = str_repeat( '0', 64 );
+	if ( ! is_wp_error( $update->execute( $wrong ) ) || '1.0.0' !== wp_get_theme( $slug )->get( 'Version' ) ) {
+		wp_die( 'CATALOG_WRONG_UPDATE_ACCEPTED' );
+	}
+	$result = $update->execute( $input );
+	$offer_update = false;
+	if ( is_wp_error( $result ) || $version !== wp_get_theme( $slug )->get( 'Version' ) || ! is_wp_error( $update->execute( $input ) )
+		|| $active !== wp_get_theme()->get_stylesheet() ) {
+		wp_die( 'CATALOG_UPDATE_FAILED' );
+	}
+	wp_die( 'CATALOG_EFFECTS_PASSED' );
+} );

@@ -80,6 +80,7 @@ final class ThemeWordPressOrgRegistrar {
 
 		$theme = $this->wordpress_org_theme( $request->target );
 		if ( null === $theme
+			|| wp_get_theme( $request->target )->exists()
 			|| ! hash_equals( $theme['identity'], $request->identity )
 			|| ! hash_equals( wp_get_theme()->get_stylesheet(), $request->expected_active_stylesheet ) ) {
 			return $this->deny( 'catalog_or_state_unavailable', 'kiln_theme_not_admitted' );
@@ -104,6 +105,7 @@ final class ThemeWordPressOrgRegistrar {
 		$before  = wp_get_theme()->get_stylesheet();
 		$theme   = $this->wordpress_org_theme( $request->target );
 		if ( null === $theme
+			|| wp_get_theme( $request->target )->exists()
 			|| ! hash_equals( $theme['identity'], $request->identity )
 			|| ! hash_equals( $before, $request->expected_active_stylesheet )
 			|| ! $this->approval_store->consume(
@@ -123,7 +125,7 @@ final class ThemeWordPressOrgRegistrar {
 		$upgrader  = new \Theme_Upgrader( new \Automatic_Upgrader_Skin() );
 		$result    = $upgrader->install( $theme['download_link'], array( 'clear_update_cache' => true ) );
 		$installed = wp_get_theme( $request->target );
-		if ( true !== $result || ! $installed->exists() ) {
+		if ( true !== $result || ! $installed->exists() || ! hash_equals( $request->identity, hash( 'sha256', (string) $installed->get( 'Version' ) ) ) ) {
 			return $this->deny( 'install_failed', 'kiln_theme_effect_failed' );
 		}
 
