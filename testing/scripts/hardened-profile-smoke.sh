@@ -51,7 +51,10 @@ if (!is_array($reply["result"]["tools"] ?? null)) { exit(1); }
 $actual = array_column($reply["result"]["tools"], "name");
 sort($actual);
 if ($actual !== $expected) {
-    fwrite(STDERR, "Hardened HTTP server did not expose exactly the fixed read-only allow-list.\n"); exit(1);
+    fwrite(STDERR, "Hardened HTTP server did not expose exactly the fixed read-only allow-list.\n");
+    fwrite(STDERR, "Missing: " . json_encode(array_values(array_diff($expected, $actual))) . "\n");
+    fwrite(STDERR, "Unexpected: " . json_encode(array_values(array_diff($actual, $expected))) . "\n");
+    exit(1);
 }
 ' "$work/tools.json"
 request -H "Mcp-Session-Id: $session" -H 'Mcp-Protocol-Version: 2025-11-25' -o "$work/health.json" \
