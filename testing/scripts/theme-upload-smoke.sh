@@ -52,15 +52,30 @@ if [ -z "$artifact" ]; then
 fi
 # The actual container HTTP mapping must not serve the private package.
 for candidate in "/opt/kiln-private/$artifact.zip" "/wp-content/uploads/$artifact.zip" "/$artifact.zip"; do
-  status="$(curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -o "$work/private-http" -w '%{http_code}' "$base$candidate")"
-  case "$status" in
-    403|404) ;;
-    *) echo "M13 private artifact HTTP path was not refused." >&2; exit 1;;
-  esac
-  if [ "$(sha256sum "$work/private-http" | cut -d ' ' -f 1)" = "$digest" ]; then
-    echo "M13 private archive was served over HTTP." >&2
-    exit 1
-  fi
+  url="$base$candidate"
+  redirects=0
+  while :; do
+    status="$(curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -D "$work/private-headers" -o "$work/private-http" -w '%{http_code}' "$url")"
+    if [ "$(sha256sum "$work/private-http" | cut -d ' ' -f 1)" = "$digest" ]; then
+      echo "M13 private archive was served over HTTP." >&2
+      exit 1
+    fi
+    case "$status" in
+      403|404) break ;;
+      301|302|303|307|308)
+        redirects=$((redirects + 1))
+        [ "$redirects" -le 3 ] || { echo "M13 private artifact redirect limit exceeded." >&2; exit 1; }
+        location="$(awk 'tolower($1) == "location:" {sub(/^[^:]*:[[:space:]]*/, ""); sub(/\r$/, ""); print}' "$work/private-headers")"
+        case "$location" in
+          "$base/"*) url="$location" ;;
+          //*) echo "M13 unexpected artifact redirect origin." >&2; exit 1 ;;
+          /*) url="$base$location" ;;
+          *) echo "M13 unexpected artifact redirect origin." >&2; exit 1 ;;
+        esac
+        ;;
+      *) echo "M13 private artifact HTTP path was not refused (status $status)." >&2; exit 1 ;;
+    esac
+  done
 done
 # The same local lock must refuse competing readers/writers and release on exceptions.
 curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -b "$work/cookies" \
