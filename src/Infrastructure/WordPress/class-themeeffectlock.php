@@ -37,7 +37,7 @@ final class ThemeEffectLock {
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- MySQL advisory locks are connection-scoped and cannot be cached or represented by an option.
 		$acquired = $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, 0)', $name ) );
-		if ( '1' !== (string) $acquired ) {
+		if ( '1' !== $acquired && 1 !== $acquired ) {
 			return null;
 		}
 
@@ -51,7 +51,7 @@ final class ThemeEffectLock {
 			self::$held = false;
 		}
 
-		return '1' === (string) $released ? $result : null;
+		return '1' === $released || 1 === $released ? $result : null;
 	}
 
 	/**
