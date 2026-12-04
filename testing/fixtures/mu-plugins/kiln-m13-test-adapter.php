@@ -144,6 +144,11 @@ add_action( 'admin_post_kiln_test_artifact_lock', function () {
 /* Simulate a broken frontend only for the selected disposable fixture theme. */
 add_action( 'template_redirect', static function () {
 	if ( get_option( 'kiln_m13_fixture_fail_theme', '' ) === get_stylesheet() ) {
+		if ( 'fatal' === get_option( 'kiln_m13_fixture_fail_mode', '' ) ) {
+			echo str_repeat( 'fixture output ', 1024 );
+			flush();
+			kiln_m13_missing_fixture_function();
+		}
 		status_header( 503 );
 		exit;
 	}
