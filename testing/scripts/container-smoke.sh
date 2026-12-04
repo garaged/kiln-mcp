@@ -1027,8 +1027,27 @@ try {
             throw new RuntimeException("M13 effect was not refused under contention.");
         }
     }
+    $before = wp_get_theme()->get_stylesheet();
+    $target = "kiln-mcp-theme-alternate";
+    $identity = hash("sha256", (string) wp_get_theme($target)->get("Version"));
+    $token = $approvals->issue("activate", $target, $identity, $before);
+    $input = array("target"=>$target, "identity"=>$identity, "expected_active_stylesheet"=>$before, "approval_token"=>$token);
+    $activation = new \KilnMcp\Infrastructure\WordPress\ThemeActivationRegistrar($audit, $approvals);
+    if (!is_wp_error($activation->activate_theme($input)) || wp_get_theme()->get_stylesheet() !== $before) {
+        throw new RuntimeException("M13 contended activation changed the active theme.");
+    }
 } finally {
     $other->get_var($other->prepare("SELECT RELEASE_LOCK(%s)", $key));
+}
+if (!$approvals->consume("activate", $target, $identity, $before, $token)) {
+    throw new RuntimeException("M13 contention consumed an unused approval.");
+}
+if ("1" !== (string) $other->get_var($other->prepare("SELECT GET_LOCK(%s, 0)", $key))) {
+    throw new RuntimeException("M13 disconnect fixture could not reacquire the lock.");
+}
+$other->close();
+if ("disconnected" !== \KilnMcp\Infrastructure\WordPress\ThemeEffectLock::run(static fn() => "disconnected")) {
+    throw new RuntimeException("M13 server did not release the lock on disconnect.");
 }
 $ran_nested = false;
 $result = \KilnMcp\Infrastructure\WordPress\ThemeEffectLock::run(static function () use (&$ran_nested) {
