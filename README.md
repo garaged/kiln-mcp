@@ -71,6 +71,16 @@ On Rancher Desktop or any Docker host, assemble and inspect a production ZIP wit
 
 This writes the installable ZIP and SHA-256 sidecar to `dist/`. The host-native `make release` target is retained for systems that already have Composer 2 and `zip` installed.
 
+To preserve an existing ZIP, choose a new directory **inside the checkout** with
+`KILN_RELEASE_DIR=dist/candidate-1 make release-container`. The builder
+refuses to overwrite either an existing ZIP or sidecar. Verify the exact
+result without host PHP by setting `KILN_RELEASE_ARCHIVE` to its
+checkout-relative ZIP path and running `make release-container-verify`.
+The portable checksum alone can also be checked on the host with
+`sh scripts/check-release-checksum.sh <archive.zip>`; the full archive
+verification includes content and autoloader checks.
+
+
 ## Status and roadmap
 
 The [product roadmap](docs/roadmap.md) tracks delivered milestones, the current capability bundle, remaining feature groups, and their security exit gates.

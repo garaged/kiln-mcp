@@ -57,11 +57,14 @@ fi
 	zip -X -q -r "$archive" kiln-mcp
 )
 
-if command -v sha256sum >/dev/null 2>&1; then
-	sha256sum "$archive" > "$checksum"
-else
-	shasum -a 256 "$archive" > "$checksum"
-fi
+(
+	cd "$release_dir"
+	if command -v sha256sum >/dev/null 2>&1; then
+		sha256sum "$(basename "$archive")" > "$(basename "$checksum")"
+	else
+		shasum -a 256 "$(basename "$archive")" > "$(basename "$checksum")"
+	fi
+)
 
 echo "Release archive: $archive"
 echo "SHA-256: $checksum"
