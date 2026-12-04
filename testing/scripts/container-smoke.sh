@@ -1057,10 +1057,10 @@ try {
 } finally {
     delete_option("kiln_m13_fixture_fail_theme");
 }
-/* Fatals after output and within the footer must not pass as healthy. */
+/* Incomplete, oversized, and fatal frontends must not pass as healthy. */
 update_option("kiln_m13_fixture_fail_theme", $target, false);
 try {
-  foreach (array("fatal", "footer_fatal") as $mode) {
+  foreach (array("fatal", "footer_fatal", "no_footer", "oversized") as $mode) {
     update_option("kiln_m13_fixture_fail_mode", $mode, false);
     $identity = hash("sha256", (string) $theme->get("Version"));
     $token = $store->issue("activate", $target, $identity, $before);
@@ -1069,7 +1069,7 @@ try {
     if (!is_wp_error($result) || $result->get_error_code() !== "kiln_theme_effect_failed"
         || wp_get_theme()->get_stylesheet() !== $before || get_option("kiln_mcp_theme_rollback", false)
         || !is_wp_error($activation->execute($input))) {
-        throw new RuntimeException("M13 fatal frontend did not recover the prior theme.");
+        throw new RuntimeException("M13 unhealthy frontend did not recover the prior theme.");
     }
   }
 } finally {
