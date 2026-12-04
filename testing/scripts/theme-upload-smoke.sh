@@ -50,6 +50,15 @@ if [ -z "$artifact" ]; then
   echo "M13 did not return an artifact identifier." >&2
   exit 1
 fi
+# A same-digest symlink or broadly readable package must not be eligible.
+curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -b "$work/cookies" \
+  --data-urlencode 'action=kiln_test_artifact_privacy' --data-urlencode "_wpnonce=$nonce" \
+  --data-urlencode "artifact=$artifact" --data-urlencode "identity=$digest" \
+  "$base/wp-admin/admin-post.php" -o "$work/privacy"
+if ! grep -q 'ARTIFACT_PRIVACY_PASSED' "$work/privacy"; then
+  echo "M13 private artifact mode or symlink refusal failed." >&2
+  exit 1
+fi
 curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -b "$work/cookies" \
   --data-urlencode "_wpnonce=$nonce" --data-urlencode 'kiln_mcp_issue_theme_install_approval=1' \
   --data-urlencode 'kiln_mcp_install_stylesheet=kiln-upload-fixture' \

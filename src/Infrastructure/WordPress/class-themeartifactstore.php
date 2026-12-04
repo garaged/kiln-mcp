@@ -49,6 +49,13 @@ final class ThemeArtifactStore {
 			return null;
 		}
 
+		// Keep the package private even when the PHP upload temporary mode differs.
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_chmod -- Local private HTTP upload; no remote filesystem transport.
+		if ( ! chmod( $destination, 0600 ) || ! $this->is_private_package( $destination ) ) {
+			wp_delete_file( $destination );
+			return null;
+		}
+
 		$records   = $this->records();
 		$records[] = array(
 			'id'         => $id,
@@ -84,13 +91,29 @@ final class ThemeArtifactStore {
 				}
 
 				$candidate = $path . '/' . $id . '.zip';
-				if ( is_file( $candidate ) && hash_equals( $digest, (string) hash_file( 'sha256', $candidate ) ) ) {
+				if ( $this->is_private_package( $candidate ) && hash_equals( $digest, (string) hash_file( 'sha256', $candidate ) ) ) {
 					return $candidate;
 				}
 			}
 		}
 
 		return null;
+	}
+
+	/**
+	 * Refuses linked or non-private local packages before reading their bytes.
+	 *
+	 * @param string $path Exact retained package path.
+	 * @return bool Whether the path is a private regular file.
+	 */
+	private function is_private_package( string $path ): bool {
+		clearstatcache( true, $path );
+		if ( is_link( $path ) || ! is_file( $path ) ) {
+			return false;
+		}
+
+		$permissions = fileperms( $path );
+		return false !== $permissions && 0600 === ( $permissions & 0777 );
 	}
 
 	/**
@@ -151,7 +174,7 @@ final class ThemeArtifactStore {
 		}
 
 		$permissions = fileperms( $directory );
-		if ( false === $permissions || 0 !== ( $permissions & 0077 ) ) {
+		if ( false === $permissions || 0700 !== ( $permissions & 0777 ) ) {
 			return null;
 		}
 

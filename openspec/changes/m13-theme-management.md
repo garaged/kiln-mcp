@@ -13,3 +13,6 @@ Add a small, explicit theme-management capability bundle: inventory, approval-ga
 
 ## Read-only deployment profile
 A site operator may set `KILN_MCP_READ_ONLY` to boolean `true` before bootstrap. Kiln then omits mutation and extension ability registrations and approval pages, and the MCP server uses an explicit discovery-only allow-list. Audit receipts can still update local metadata. This does not constrain WordPress or other plugins. Verify behavior in real WordPress before using the profile for production.
+
+## Private artifact storage hardening
+Require 0700 staging directories and 0600 regular packages; refuse symlink substitution and unsafe package permissions before digest reads. Exercise these invariants using the authenticated disposable WordPress multipart upload flow. Server aliases, concurrent lifecycle operations, and recovery remain separate gates.

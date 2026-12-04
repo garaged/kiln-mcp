@@ -62,3 +62,39 @@ add_action( 'admin_post_kiln_test_expire_artifact', function () {
 	}
 	wp_die( 'ARTIFACT_NOT_FOUND' );
 } );
+
+/* Private package checks are exercised only in the disposable stack. */
+add_action( 'admin_post_kiln_test_artifact_privacy', function () {
+	if ( ! current_user_can( 'manage_options' ) ) {
+		wp_die( 'Denied', '', array( 'response' => 403 ) );
+	}
+	check_admin_referer( 'kiln_mcp_issue_theme_approval' );
+	$id = sanitize_text_field( wp_unslash( $_POST['artifact'] ?? '' ) );
+	$digest = sanitize_text_field( wp_unslash( $_POST['identity'] ?? '' ) );
+	$store = new \KilnMcp\Infrastructure\WordPress\ThemeArtifactStore();
+	$path = $store->path_for( $id, $digest );
+	if ( null === $path || 0600 !== ( fileperms( $path ) & 0777 ) ) {
+		wp_die( 'ARTIFACT_PRIVACY_FAILED' );
+	}
+	if ( ! chmod( $path, 0644 ) ) {
+		wp_die( 'ARTIFACT_FIXTURE_FAILED' );
+	}
+	$mode_refused = null === $store->path_for( $id, $digest );
+	if ( ! chmod( $path, 0600 ) || ! rename( $path, $path . '.fixture' ) ) {
+		wp_die( 'ARTIFACT_FIXTURE_FAILED' );
+	}
+	$link_refused = false;
+	try {
+		if ( symlink( $path . '.fixture', $path ) ) {
+			$link_refused = null === $store->path_for( $id, $digest );
+		}
+	} finally {
+		if ( is_link( $path ) ) {
+			unlink( $path );
+		}
+		if ( ! rename( $path . '.fixture', $path ) ) {
+			wp_die( 'ARTIFACT_FIXTURE_FAILED' );
+		}
+	}
+	wp_die( $mode_refused && $link_refused && null !== $store->path_for( $id, $digest ) ? 'ARTIFACT_PRIVACY_PASSED' : 'ARTIFACT_PRIVACY_FAILED' );
+} );

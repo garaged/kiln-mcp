@@ -20,3 +20,6 @@ Before retaining, approving, or installing a locally administrator-uploaded them
 
 ## REQ-M13-007 — restricted read-only deployment profile
 When `KILN_MCP_READ_ONLY` is strictly `true` before plugin bootstrap, Kiln shall register only explicitly admitted core discovery abilities, disable all Kiln effect and extension ability registration and approval pages, and expose only its fixed discovery list through its MCP server. This profile does not prevent WordPress or other plugins from modifying the site, and read operations may record local audit metadata. Verification shall cover real WordPress ability registration and MCP membership.
+
+## Private artifact storage invariant (REQ-M13-002, REQ-M13-006)
+Retained archives shall be regular, non-symbolic-link files with mode 0600 in a directory of mode 0700 outside the WordPress and document roots. Artifact lookup shall refuse an unsafe file even when its digest matches. This invariant does not establish HTTP non-disclosure through server aliases or protect against a compromised PHP worker; those remain separate deployment and concurrency gates.
