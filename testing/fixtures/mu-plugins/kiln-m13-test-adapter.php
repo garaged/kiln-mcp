@@ -144,6 +144,14 @@ add_action( 'admin_post_kiln_test_artifact_lock', function () {
 /* Simulate a broken frontend only for the selected disposable fixture theme. */
 add_action( 'template_redirect', static function () {
 	if ( get_option( 'kiln_m13_fixture_fail_theme', '' ) === get_stylesheet() ) {
+		if ( 'no_footer' === get_option( 'kiln_m13_fixture_fail_mode', '' ) ) {
+			echo 'Incomplete frontend fixture';
+			exit;
+		}
+		if ( 'oversized' === get_option( 'kiln_m13_fixture_fail_mode', '' ) ) {
+			echo str_repeat( 'x', 2097152 );
+			return;
+		}
 		if ( 'footer_fatal' === get_option( 'kiln_m13_fixture_fail_mode', '' ) ) {
 			return;
 		}
