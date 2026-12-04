@@ -181,14 +181,14 @@ final class ThemeArtifactStore {
 	 * @return bool Whether cleanup and metadata persistence succeeded.
 	 */
 	private function prune(): bool {
-		$records  = $this->records();
-		$eligible = array_values(
+		$records   = $this->records();
+		$eligible  = array_values(
 			array_filter(
 				$records,
 				static fn( array $record ): bool => $record['created_at'] > time() - self::MAX_AGE
 			)
 		);
-		$kept     = array_slice( $eligible, -self::MAX_ARTIFACTS + 1 );
+		$kept      = array_slice( $eligible, -self::MAX_ARTIFACTS + 1 );
 		$ids       = array_column( $kept, 'id' );
 		$directory = $this->directory();
 		if ( null === $directory ) {
