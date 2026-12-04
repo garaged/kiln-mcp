@@ -64,3 +64,7 @@ or a database/archive from the former compromised server.
 This validates Kiln's theme-management boundary against the actual custom
 theme without widening Kiln to read theme source, backup contents, server
 configuration, or production data.
+
+## Reviewed upstream staging dependency (2026-12-04)
+
+The Kubernetes backend is currently on [Garaged Circuits draft PR #5](https://github.com/garaged/garaged-circuits/pull/5), head `252a6bf19cbaeffe57ff6e4b5ad8c5cd2b42ae36`, not on main. Its trusted-restore configuration explicitly sets `DISALLOW_FILE_MODS=true`, denies ingress and egress, installs only the reviewed Git HEAD theme, and clears plugin activation. Do not weaken that mode to exercise Kiln. A separate, synthetic-only integration mode must preserve the restricted Pod, deny-all policy, containment canaries, localhost-only browser forwarding and teardown, while explicitly admitting two independently verified plugin artifacts and enabling narrowly scoped native theme modifications only in the disposable fixture. The configured home URL must be reachable from the Pod for the signed health probe without allowing external egress; a localhost port-forward on the host is not automatically reachable inside the Pod. Record the exact staging branch/commit and tested images. The normal trusted-backup mode must remain unchanged. These are unresolved cross-repository implementation gates, not evidence of passing integration.

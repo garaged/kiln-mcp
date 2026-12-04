@@ -28,3 +28,6 @@ Reject catalog installation over an existing target, verify installed version id
 
 ## Interrupted retention recovery
 Scavenge exact untracked Kiln ZIP names in the dedicated private directory while holding the artifact lock; never traverse entries or delete unrelated names. Bound scanning, refuse failed cleanup, and verify that real multipart uploads retain at most ten archives. Operator intervention is required if the directory is corrupted or unexpectedly crowded.
+
+## Additional negative effect coverage
+Exercise failed rollback and fresh recovery, refusal of catalog install over an existing target, and a changed native update package after approval validation. Keep the existing trusted backup staging restrictions intact; use a separate synthetic integration mode for future K3s artifact admission.

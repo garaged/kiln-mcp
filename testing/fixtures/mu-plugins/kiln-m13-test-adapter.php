@@ -201,6 +201,11 @@ add_action( 'admin_post_kiln_test_catalog', static function () {
 		wp_die( 'CATALOG_INSTALL_FAILED' );
 	}
 
+	$input['approval_token'] = $store->issue( \KilnMcp\Capability\ThemeManagement\ThemeAction::INSTALL_WORDPRESS_ORG, $slug, $identity, $active );
+	if ( ! is_wp_error( $install->execute( $input ) ) || '1.0.0' !== wp_get_theme( $slug )->get( 'Version' ) ) {
+		wp_die( 'CATALOG_EXISTING_INSTALL_ACCEPTED' );
+	}
+
 	$version = '2.0.0';
 	$offer_update = true;
 	add_filter( 'pre_site_transient_update_themes', static function () use ( $slug, &$version, &$offer_update, $package_url ) {
@@ -224,6 +229,22 @@ add_action( 'admin_post_kiln_test_catalog', static function () {
 	if ( ! is_wp_error( $update->execute( $wrong ) ) || '1.0.0' !== wp_get_theme( $slug )->get( 'Version' ) ) {
 		wp_die( 'CATALOG_WRONG_UPDATE_ACCEPTED' );
 	}
+	/* The native upgrader package changes after Kiln has validated the transient. */
+	$change_package = static function ( $options ) use ( $package_url ) {
+		$options['package'] = $package_url( '9.9.9' );
+		return $options;
+	};
+	add_filter( 'upgrader_package_options', $change_package );
+	try {
+		$result = $update->execute( $input );
+	} finally {
+		remove_filter( 'upgrader_package_options', $change_package );
+	}
+	if ( ! is_wp_error( $result ) || '1.0.0' !== wp_get_theme( $slug )->get( 'Version' )
+		|| ! is_wp_error( $update->execute( $input ) ) ) {
+		wp_die( 'CATALOG_CHANGED_PACKAGE_ACCEPTED' );
+	}
+	$input['approval_token'] = $store->issue( 'update', $slug, $identity, $active );
 	$result = $update->execute( $input );
 	$offer_update = false;
 	if ( is_wp_error( $result ) || $version !== wp_get_theme( $slug )->get( 'Version' ) || ! is_wp_error( $update->execute( $input ) )

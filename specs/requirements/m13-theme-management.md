@@ -35,3 +35,5 @@ A catalog installation shall refuse an already installed target. Installation an
 
 ## Interrupted artifact retention (REQ-M13-002, REQ-M13-006)
 The private staging directory shall be dedicated to Kiln. Under the same local lock, valid retention shall remove untracked exact Kiln-shaped ZIP filenames left by interrupted writes, ignore unrelated filenames, and stop if cleanup cannot complete or more than 64 directory entries are encountered. At most ten tracked archives may remain after successful retention. Test cleanup refusal, recovery, unrelated file preservation and real multipart capacity eviction.
+
+The regression suite shall cover a failed rollback to an unhealthy prior theme, restoration of the healthy pre-action theme and preservation of its eligible rollback record, followed by a fresh approved successful rollback. It shall exercise a changed package at the native updater boundary, with no installed version change or replay eligibility.

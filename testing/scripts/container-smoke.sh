@@ -1059,6 +1059,50 @@ try {
 }
 '
 
+# Verify that failed rollback preserves the currently healthy theme and the prior record.
+wp eval --allow-root --path="$wp_path" --user=kiln-admin '
+add_filter("pre_http_request", static function ($pre, $args, $url) {
+    if (!str_starts_with($url, home_url("/") . "?kiln_theme_probe=")) {
+        return $pre;
+    }
+    $parts = wp_parse_url($url);
+    $args["headers"]["Host"] = $parts["host"] . ":" . $parts["port"];
+    return wp_remote_get("http://wordpress/?" . $parts["query"], $args);
+}, 10, 3);
+$before = wp_get_theme()->get_stylesheet();
+$target = "kiln-mcp-theme-alternate";
+$store = new \KilnMcp\Infrastructure\WordPress\ThemeApprovalStore();
+$activate = wp_get_ability("kiln/activate-theme");
+$rollback = wp_get_ability("kiln/rollback-theme");
+$identity = hash("sha256", (string) wp_get_theme($target)->get("Version"));
+$token = $store->issue("activate", $target, $identity, $before);
+$input = array("target"=>$target, "identity"=>$identity, "expected_active_stylesheet"=>$before, "approval_token"=>$token);
+if (is_wp_error($activate->execute($input))) {
+    throw new RuntimeException("M13 failed-rollback fixture could not activate.");
+}
+$identity = hash("sha256", (string) wp_get_theme($before)->get("Version"));
+$token = $store->issue("rollback", $before, $identity, $target);
+$input = array("target"=>$before, "identity"=>$identity, "expected_active_stylesheet"=>$target, "approval_token"=>$token);
+update_option("kiln_m13_fixture_fail_theme", $before, false);
+try {
+    $result = $rollback->execute($input);
+    $record = get_option("kiln_mcp_theme_rollback", false);
+    if (!is_wp_error($result) || $result->get_error_code() !== "kiln_theme_effect_failed"
+        || wp_get_theme()->get_stylesheet() !== $target
+        || $record !== array("previous"=>$before, "active"=>$target)
+        || !is_wp_error($rollback->execute($input))) {
+        throw new RuntimeException("M13 failed rollback did not preserve the healthy theme and rollback record.");
+    }
+} finally {
+    delete_option("kiln_m13_fixture_fail_theme");
+}
+$input["approval_token"] = $store->issue("rollback", $before, $identity, $target);
+if (is_wp_error($rollback->execute($input)) || wp_get_theme()->get_stylesheet() !== $before
+    || get_option("kiln_mcp_theme_rollback", false)) {
+    throw new RuntimeException("M13 fresh rollback after recovery failed.");
+}
+'
+
 sh /opt/kiln/scripts/theme-upload-smoke.sh
 
 # Inspect the shared WordPress installation independently of the HTTP response.

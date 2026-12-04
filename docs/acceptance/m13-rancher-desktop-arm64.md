@@ -58,3 +58,5 @@ The disposable real WordPress suite shall exercise actual native theme installat
 
 ## Storage recovery and capacity
 Use a directory dedicated exclusively to Kiln; do not store other application data there. The disposable multipart suite shall inject an expired path that cannot be deleted, prove retention refuses, restore the path, prove expired and interrupted-write ZIP cleanup while preserving unrelated names, and exceed the ten-record capacity through actual uploads to verify eviction of metadata and bytes. Do not treat this as proof of safe behavior on a distributed filesystem.
+
+The catalog suite shall also refuse an already installed target with a new approval and refuse a package substituted by the native upgrader after validation, consuming the attempted approval without changing the installed version. The frontend suite shall prove failed rollback restores the pre-action active theme, preserves the rollback record, and permits a fresh successful rollback after the fixture is repaired.
