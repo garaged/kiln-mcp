@@ -14,13 +14,29 @@ From the reviewed branch, run:
 
 Expected result: preflight identifies the intended local Docker context and architecture; the isolated real-WordPress suite passes; teardown removes the disposable stack.
 
+Use a clean checkout at the exact reviewed PR head. Record `git rev-parse HEAD`,
+`docker context show` and `docker info --format '{{.OSType}}/{{.Architecture}}'`;
+the local test must use the intended Rancher Desktop context and Linux ARM64.
+To avoid reusing another test stack, choose a dedicated Compose project name:
+
+```sh
+COMPOSE_PROJECT=kiln-m13-acceptance make container-preflight
+COMPOSE_PROJECT=kiln-m13-acceptance make container-test
+COMPOSE_PROJECT=kiln-m13-acceptance make container-down
+```
+
+The final command removes that project's disposable containers and volumes.
+Record failures before teardown; do not report acceptance for a different SHA
+or architecture.
+
+
 ## Read-only profile acceptance
 
 In a separate disposable WordPress process, define `KILN_MCP_READ_ONLY` as boolean `true` before Kiln loads. Confirm that read abilities are registered, effect and extension abilities are absent from the WordPress registry and MCP discovery, and approval pages are absent. Record the exact commit and result. Audit receipts can still update local metadata; other plugins are outside this profile.
 
 ## Garaged Circuits integration
 
-Before considering M13 accepted, complete the separate [offline Garaged Circuits integration gate](m13-garaged-circuits-offline-integration.md). It uses only a reviewed, checksummed theme release in the existing localhost-only trusted K3s staging workflow.
+Before considering M13 accepted, complete the separate [offline Garaged Circuits integration gate](m13-garaged-circuits-offline-integration.md). It uses a reviewed, checksummed theme artifact in the separate synthetic-only K3s staging workflow; the trusted-backup workflow remains unchanged.
 
 ## Private ZIP staging prerequisites
 
