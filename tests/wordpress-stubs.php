@@ -73,6 +73,15 @@ function add_action( string $hook_name, callable $callback, int $priority = 10, 
 }
 
 /**
+ * @param string $hook_name Action hook name.
+ * @return int Number of times the action has fired.
+ */
+function did_action( string $hook_name ): int {
+	$actions = $GLOBALS['kiln_mcp_test_did_actions'] ?? array();
+	return is_array( $actions ) && isset( $actions[ $hook_name ] ) && is_int( $actions[ $hook_name ] ) ? $actions[ $hook_name ] : 0;
+}
+
+/**
  * @param string               $category Category identifier.
  * @param array<string, mixed> $args     Category configuration.
  * @return void
