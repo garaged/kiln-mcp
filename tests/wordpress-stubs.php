@@ -599,6 +599,12 @@ class Theme_Upgrader {
 }
 
 function wp_cache_delete( string $key, string $group = '' ): bool {
+	$cache = $GLOBALS['kiln_mcp_test_cache'] ?? array();
+	if ( ! is_array( $cache ) || ! isset( $cache[ $group ] ) || ! is_array( $cache[ $group ] ) ) {
+		return false;
+	}
+	unset( $cache[ $group ][ $key ] );
+	$GLOBALS['kiln_mcp_test_cache'] = $cache;
 	return true;
 }
 
@@ -619,22 +625,41 @@ function add_query_arg( string $key, string $value, string $url ): string {
  * @return array<string, mixed>|WP_Error
  */
 function wp_remote_get( string $url, array $args = array() ): array|WP_Error {
+	$fixture = $GLOBALS['kiln_mcp_test_http_fixture'] ?? null;
+	if ( is_callable( $fixture ) ) {
+		$response = $fixture( $url, $args );
+		if ( is_array( $response ) ) {
+			/** @var array<string, mixed> $response */
+			return $response;
+		}
+	}
 	return new WP_Error();
 }
 
 /** @param array<string, mixed> $response HTTP response. */
 function wp_remote_retrieve_response_code( array $response ): int|string {
-	return 0;
+	$status = $response['response'] ?? null;
+	$code = is_array( $status ) ? ( $status['code'] ?? null ) : null;
+	return is_int( $code ) || is_string( $code ) ? $code : 0;
 }
 
-/** @param array<string, mixed> $response HTTP response. */
+/**
+ * @param array<string, mixed> $response HTTP response.
+ * @return string|list<string>
+ */
 function wp_remote_retrieve_header( array $response, string $header ): string|array {
-	return '';
+	$headers = $response['headers'] ?? null;
+	$value = is_array( $headers ) ? ( $headers[ $header ] ?? null ) : null;
+	if ( is_array( $value ) ) {
+		return array_values( array_filter( $value, 'is_string' ) );
+	}
+	return is_string( $value ) ? $value : '';
 }
 
 /** @param array<string, mixed> $response HTTP response. */
 function wp_remote_retrieve_body( array $response ): string {
-	return '';
+	$body = $response['body'] ?? null;
+	return is_string( $body ) ? $body : '';
 }
 
 function nocache_headers(): void {
