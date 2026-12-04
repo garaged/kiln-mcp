@@ -1021,7 +1021,7 @@ try {
         array(new \KilnMcp\Infrastructure\WordPress\ThemeUpdateRegistrar($audit, $approvals), "update_theme"),
         array(new \KilnMcp\Infrastructure\WordPress\ThemeWordPressOrgRegistrar($audit, $approvals), "install_theme")
     );
-    foreach ($checks as array($registrar, $method)) {
+    foreach ($checks as list($registrar, $method)) {
         $result = $registrar->$method(array());
         if (!is_wp_error($result) || "kiln_theme_effect_failed" !== $result->get_error_code()) {
             throw new RuntimeException("M13 effect was not refused under contention.");
