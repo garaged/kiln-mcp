@@ -16,6 +16,7 @@ final class ThemeFrontendHealth {
 	private const QUERY  = 'kiln_theme_probe';
 	private const HEADER = 'X-Kiln-Theme-Health';
 
+	/** Signed completion value for an authenticated probe request. */
 	private static ?string $completion_marker = null;
 
 	/**
