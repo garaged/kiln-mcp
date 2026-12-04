@@ -68,7 +68,7 @@ final class ThemeRollbackRegistrar {
 	 * @return bool|WP_Error Whether the request is admissible.
 	 */
 	public function can_rollback_theme( array $input ): bool|WP_Error {
-		if ( ! current_user_can( 'edit_theme_options' ) ) {
+		if ( ! current_user_can( 'edit_theme_options' ) || ! current_user_can( 'switch_themes' ) ) {
 			return $this->deny( 'not_edit_theme_options', 'kiln_theme_denied' );
 		}
 
@@ -130,14 +130,12 @@ final class ThemeRollbackRegistrar {
 		}
 
 		switch_theme( $record['previous'] );
-		if ( ! hash_equals( wp_get_theme()->get_stylesheet(), $record['previous'] ) ) {
-			switch_theme( $record['active'] );
-			return $this->deny( 'rollback_failed', 'kiln_theme_effect_failed' );
+		if ( ! hash_equals( wp_get_theme()->get_stylesheet(), $record['previous'] ) || ! ThemeFrontendHealth::healthy( $record['previous'] ) ) {
+			return $this->recover( $record['active'], 'rollback_health_failed' );
 		}
 
 		if ( ! delete_option( ThemeActivationRegistrar::ROLLBACK_OPTION ) ) {
-			switch_theme( $record['active'] );
-			return $this->deny( 'rollback_record_clear_failed', 'kiln_theme_effect_failed' );
+			return $this->recover( $record['active'], 'rollback_record_clear_failed' );
 		}
 
 		$this->audit_store->append( AuditReceipt::create( AuditReceipt::ROLLBACK_THEME_ABILITY_NAME, 'allowed', 'edit_theme_options', 1, gmdate( 'c' ) ) );
@@ -146,6 +144,21 @@ final class ThemeRollbackRegistrar {
 			'stylesheet'          => $record['previous'],
 			'previous_stylesheet' => $record['active'],
 		);
+	}
+
+	/**
+	 * Recovers the pre-action theme when the requested rollback fails.
+	 *
+	 * @param string $before Previous active stylesheet.
+	 * @param string $reason Fixed redacted failure reason.
+	 * @return WP_Error Stable effect or recovery failure.
+	 */
+	private function recover( string $before, string $reason ): WP_Error {
+		if ( ! ThemeFrontendHealth::restore( $before ) ) {
+			return $this->deny( 'rollback_recovery_failed', 'kiln_theme_recovery_failed' );
+		}
+
+		return $this->deny( $reason, 'kiln_theme_effect_failed' );
 	}
 
 	/**

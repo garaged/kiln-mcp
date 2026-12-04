@@ -1004,6 +1004,15 @@ foreach ( array( "kiln/list-installed-themes", "kiln/list-categories", "kiln/rea
 
 # Exercise actual approval-bound activation and immediate rollback in WordPress.
 wp eval --allow-root --path="$wp_path" --user=kiln-admin '
+/* Only the disposable runner remaps the host-visible URL to the actual web container. */
+add_filter("pre_http_request", static function ($pre, $args, $url) {
+    if (!str_starts_with($url, home_url("/") . "?kiln_theme_probe=")) {
+        return $pre;
+    }
+    $parts = wp_parse_url($url);
+    $args["headers"]["Host"] = $parts["host"] . ":" . $parts["port"];
+    return wp_remote_get("http://wordpress/?" . $parts["query"], $args);
+}, 10, 3);
 $before = wp_get_theme()->get_stylesheet();
 $target = "kiln-mcp-theme-alternate";
 $theme = wp_get_theme($target);
@@ -1032,6 +1041,21 @@ $input = array("target"=>$before, "identity"=>$identity, "expected_active_styles
 $result = $rollback->execute($input);
 if (is_wp_error($result) || wp_get_theme()->get_stylesheet() !== $before || !is_wp_error($rollback->execute($input))) {
     fwrite(STDERR, "M13 rollback or replay check failed.\\n"); exit(1);
+}
+/* The actual web container returns 503 for this target until the test option is cleared. */
+update_option("kiln_m13_fixture_fail_theme", $target, false);
+try {
+    $identity = hash("sha256", (string) $theme->get("Version"));
+    $token = $store->issue("activate", $target, $identity, $before);
+    $input = array("target"=>$target, "identity"=>$identity, "expected_active_stylesheet"=>$before, "approval_token"=>$token);
+    $result = $activation->execute($input);
+    if (!is_wp_error($result) || $result->get_error_code() !== "kiln_theme_effect_failed"
+        || wp_get_theme()->get_stylesheet() !== $before || get_option("kiln_mcp_theme_rollback", false)
+        || !is_wp_error($activation->execute($input))) {
+        throw new RuntimeException("M13 failed frontend did not recover the prior theme or consume approval.");
+    }
+} finally {
+    delete_option("kiln_m13_fixture_fail_theme");
 }
 '
 

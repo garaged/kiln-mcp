@@ -19,3 +19,6 @@ Require 0700 staging directories and 0600 regular packages; refuse symlink subst
 
 ## Serialized artifact lifecycle
 The local ZIP upload and install paths share a non-blocking filesystem advisory lock. Hold it through metadata changes, scan revalidation, approval consumption, and native installation. Abort retention on cleanup failure and test contention and exception release in disposable WordPress. Distributed filesystems and concurrent non-Kiln modifications remain outside this guarantee.
+
+## Independent frontend probe
+After an approved switch, verify a separate uncached homepage response using a signed challenge and theme-bound opaque response marker. Refuse redirects, failures, empty responses and mismatched markers. Restore and verify the previous active theme on failure. The real WordPress container fixture remaps only the test-runner URL to the web container and exercises a 503 failure. No production transport override is added.

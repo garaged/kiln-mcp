@@ -49,3 +49,6 @@ The automated multipart suite must verify that a retained ZIP has mode 0600, tha
 
 ## Artifact concurrency acceptance
 The disposable multipart suite must prove that a second lock acquisition is refused without entering its callback and that the lock is reusable after an exception. Run the complete upload/install/expiry flow with serialization enabled. Verify the target is a single-host local filesystem supporting advisory locks; do not assume support on a shared or network filesystem.
+
+## Frontend health acceptance
+The disposable real-WordPress suite shall exercise successful activation and rollback through an actual independent frontend request and a fixture 503 during activation, verifying restoration, one-time approval consumption, and absence of a success record. Separately verify that the production-style staging site can reach its own configured home URL without redirection, with TLS validation, and that cache/proxy layers pass the fresh signed probe. A failed or unverifiable recovery is a release blocker; the homepage probe alone is not a complete site smoke test.

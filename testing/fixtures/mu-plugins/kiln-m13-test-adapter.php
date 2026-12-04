@@ -140,3 +140,11 @@ add_action( 'admin_post_kiln_test_artifact_lock', function () {
 	}
 	wp_die( true === $store->with_lock( static fn() => true ) ? 'ARTIFACT_LOCK_PASSED' : 'ARTIFACT_LOCK_FAILED' );
 } );
+
+/* Simulate a broken frontend only for the selected disposable fixture theme. */
+add_action( 'template_redirect', static function () {
+	if ( get_option( 'kiln_m13_fixture_fail_theme', '' ) === get_stylesheet() ) {
+		status_header( 503 );
+		exit;
+	}
+} );

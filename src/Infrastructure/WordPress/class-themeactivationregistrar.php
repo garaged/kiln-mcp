@@ -70,7 +70,7 @@ final class ThemeActivationRegistrar {
 	 * @return bool|WP_Error Whether the request is admissible.
 	 */
 	public function can_activate_theme( array $input ): bool|WP_Error {
-		if ( ! current_user_can( 'edit_theme_options' ) ) {
+		if ( ! current_user_can( 'edit_theme_options' ) || ! current_user_can( 'switch_themes' ) ) {
 			return $this->deny( 'not_edit_theme_options', 'kiln_theme_denied' );
 		}
 
@@ -88,6 +88,10 @@ final class ThemeActivationRegistrar {
 		$identity = hash( 'sha256', (string) $theme->get( 'Version' ) );
 		if ( ! hash_equals( $identity, $request->identity ) ) {
 			return $this->deny( 'theme_changed', 'kiln_theme_conflict' );
+		}
+
+		if ( hash_equals( $request->target, $request->expected_active_stylesheet ) ) {
+			return $this->deny( 'theme_already_active', 'kiln_theme_not_admitted' );
 		}
 
 		if ( ! hash_equals( wp_get_theme()->get_stylesheet(), $request->expected_active_stylesheet ) ) {
@@ -131,9 +135,8 @@ final class ThemeActivationRegistrar {
 
 		switch_theme( $request->target );
 
-		if ( ! hash_equals( wp_get_theme()->get_stylesheet(), $request->target ) ) {
-			switch_theme( $before );
-			return $this->deny( 'activation_failed', 'kiln_theme_effect_failed' );
+		if ( ! hash_equals( wp_get_theme()->get_stylesheet(), $request->target ) || ! ThemeFrontendHealth::healthy( $request->target ) ) {
+			return $this->recover( $before, 'activation_health_failed' );
 		}
 
 		if ( ! update_option(
@@ -144,8 +147,7 @@ final class ThemeActivationRegistrar {
 			),
 			false
 		) ) {
-			switch_theme( $before );
-			return $this->deny( 'rollback_record_failed', 'kiln_theme_effect_failed' );
+			return $this->recover( $before, 'rollback_record_failed' );
 		}
 
 		$this->audit_store->append( AuditReceipt::create( AuditReceipt::ACTIVATE_THEME_ABILITY_NAME, 'allowed', 'edit_theme_options', 1, gmdate( 'c' ) ) );
@@ -154,6 +156,21 @@ final class ThemeActivationRegistrar {
 			'stylesheet'          => $request->target,
 			'previous_stylesheet' => $before,
 		);
+	}
+
+	/**
+	 * Recovers the pre-action theme and distinguishes unverified recovery.
+	 *
+	 * @param string $before Previous active stylesheet.
+	 * @param string $reason Fixed redacted failure reason.
+	 * @return WP_Error Stable effect or recovery failure.
+	 */
+	private function recover( string $before, string $reason ): WP_Error {
+		if ( ! ThemeFrontendHealth::restore( $before ) ) {
+			return $this->deny( 'activation_recovery_failed', 'kiln_theme_recovery_failed' );
+		}
+
+		return $this->deny( $reason, 'kiln_theme_effect_failed' );
 	}
 
 	/**

@@ -1,0 +1,102 @@
+<?php
+/**
+ * Bounded same-site frontend health probe for approved theme changes.
+ *
+ * @package KilnMcp
+ */
+
+declare(strict_types=1);
+
+namespace KilnMcp\Infrastructure\WordPress;
+
+/**
+ * Verifies that an independent frontend request boots the expected theme.
+ */
+final class ThemeFrontendHealth {
+	private const QUERY  = 'kiln_theme_probe';
+	private const HEADER = 'X-Kiln-Theme-Health';
+
+	/**
+	 * Probes only the configured home URL without forwarding credentials or redirects.
+	 *
+	 * @param string $stylesheet Expected active theme.
+	 * @return bool Whether the independent frontend response is healthy.
+	 */
+	public static function healthy( string $stylesheet ): bool {
+		$home  = home_url( '/' );
+		$parts = wp_parse_url( $home );
+		if ( ! is_array( $parts ) || ! isset( $parts['scheme'], $parts['host'] )
+			|| ! in_array( $parts['scheme'], array( 'http', 'https' ), true )
+			|| isset( $parts['user'] ) || isset( $parts['pass'] ) || isset( $parts['fragment'] ) ) {
+			return false;
+		}
+
+		$challenge = bin2hex( random_bytes( 16 ) );
+		$proof     = self::sign( 'probe:' . $challenge );
+		$url       = add_query_arg( self::QUERY, $challenge . '.' . $proof, $home );
+
+		// The site operator configures home_url; MCP cannot supply a URL or redirect target.
+		$response = wp_remote_get(
+			$url,
+			array(
+				'timeout'             => 5,
+				'redirection'         => 0,
+				'sslverify'           => true,
+				'limit_response_size' => 65536,
+				'headers'             => array( 'Cache-Control' => 'no-cache, no-store' ),
+			)
+		);
+		if ( is_wp_error( $response ) || 200 !== wp_remote_retrieve_response_code( $response ) ) {
+			return false;
+		}
+
+		$marker = wp_remote_retrieve_header( $response, self::HEADER );
+		return is_string( $marker )
+			&& hash_equals( self::sign( 'result:' . $challenge . ':' . $stylesheet ), $marker )
+			&& '' !== trim( wp_remote_retrieve_body( $response ) );
+	}
+
+	/**
+	 * Emits a challenge-bound, opaque marker only for a valid local probe.
+	 *
+	 * @return void
+	 */
+	public static function send_probe_header(): void {
+		$raw = filter_input( INPUT_GET, self::QUERY, FILTER_UNSAFE_RAW );
+		if ( ! is_string( $raw ) || 1 !== preg_match( '/\\A([a-f0-9]{32})\\.([a-f0-9]{64})\\z/D', $raw, $matches )
+			|| ! hash_equals( self::sign( 'probe:' . $matches[1] ), $matches[2] ) || headers_sent() ) {
+			return;
+		}
+
+		nocache_headers();
+		header( self::HEADER . ': ' . self::sign( 'result:' . $matches[1] . ':' . wp_get_theme()->get_stylesheet() ) );
+	}
+
+	/**
+	 * Restores one known prior installed theme and verifies its frontend.
+	 *
+	 * @param string $stylesheet Previous active theme.
+	 * @return bool Whether recovery was verified.
+	 */
+	public static function restore( string $stylesheet ): bool {
+		if ( ! wp_get_theme( $stylesheet )->exists() ) {
+			return false;
+		}
+
+		if ( ! hash_equals( wp_get_theme()->get_stylesheet(), $stylesheet ) ) {
+			switch_theme( $stylesheet );
+		}
+
+		return hash_equals( wp_get_theme()->get_stylesheet(), $stylesheet ) && self::healthy( $stylesheet );
+	}
+
+	/**
+	 * Signs only fixed local probe messages; no credentials leave the site.
+	 *
+	 * @param string $message Challenge-bound message.
+	 * @return string Opaque authentication marker.
+	 */
+	private static function sign( string $message ): string {
+		return hash_hmac( 'sha256', $message, wp_salt( 'auth' ) );
+	}
+}

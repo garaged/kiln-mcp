@@ -436,6 +436,7 @@ requirements:
     validation:
       - src/Infrastructure/WordPress/class-themeactivationregistrar.php
       - src/Infrastructure/WordPress/class-themerollbackregistrar.php
+      - src/Infrastructure/WordPress/class-themefrontendhealth.php
       - src/Infrastructure/WordPress/class-themeupdateregistrar.php
       - testing/scripts/container-smoke.sh
       - tests/Unit/ThemeRollbackRegistrarTest.php

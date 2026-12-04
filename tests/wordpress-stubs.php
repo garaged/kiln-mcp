@@ -601,3 +601,41 @@ class Theme_Upgrader {
 function wp_cache_delete( string $key, string $group = '' ): bool {
 	return true;
 }
+
+function home_url( string $path = '' ): string {
+	return 'https://example.test' . $path;
+}
+
+function wp_salt( string $scheme = 'auth' ): string {
+	return 'disposable-test-salt';
+}
+
+function add_query_arg( string $key, string $value, string $url ): string {
+	return $url . '?' . rawurlencode( $key ) . '=' . rawurlencode( $value );
+}
+
+/**
+ * @param array<string, mixed> $args HTTP options.
+ * @return array<string, mixed>|WP_Error
+ */
+function wp_remote_get( string $url, array $args = array() ): array|WP_Error {
+	return new WP_Error();
+}
+
+/** @param array<string, mixed> $response HTTP response. */
+function wp_remote_retrieve_response_code( array $response ): int|string {
+	return 0;
+}
+
+/** @param array<string, mixed> $response HTTP response. */
+function wp_remote_retrieve_header( array $response, string $header ): string|array {
+	return '';
+}
+
+/** @param array<string, mixed> $response HTTP response. */
+function wp_remote_retrieve_body( array $response ): string {
+	return '';
+}
+
+function nocache_headers(): void {
+}
