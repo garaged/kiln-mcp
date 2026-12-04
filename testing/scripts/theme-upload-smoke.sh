@@ -62,6 +62,16 @@ for candidate in "/opt/kiln-private/$artifact.zip" "/wp-content/uploads/$artifac
     fi
     case "$status" in
       403|404) break ;;
+      200)
+        # WordPress can rewrite unknown paths to its HTML frontend with a 200.
+        # Accept only HTML that contains neither the archive nor a ZIP header.
+        if ! grep -qi '^content-type:[[:space:]]*text/html' "$work/private-headers" \
+          || ! php -r '$s=file_get_contents($argv[1]); exit(is_string($s) && false === strpos($s, "PK\\x03\\x04") ? 0 : 1);' "$work/private-http"; then
+          echo "M13 private artifact path returned unexpected non-HTML or ZIP content." >&2
+          exit 1
+        fi
+        break
+        ;;
       301|302|303|307|308)
         redirects=$((redirects + 1))
         [ "$redirects" -le 3 ] || { echo "M13 private artifact redirect limit exceeded." >&2; exit 1; }
