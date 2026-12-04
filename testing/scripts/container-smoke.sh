@@ -1057,6 +1057,23 @@ try {
 } finally {
     delete_option("kiln_m13_fixture_fail_theme");
 }
+/* A real fatal after output must not be mistaken for a healthy 200 response. */
+update_option("kiln_m13_fixture_fail_theme", $target, false);
+update_option("kiln_m13_fixture_fail_mode", "fatal", false);
+try {
+    $identity = hash("sha256", (string) $theme->get("Version"));
+    $token = $store->issue("activate", $target, $identity, $before);
+    $input = array("target"=>$target, "identity"=>$identity, "expected_active_stylesheet"=>$before, "approval_token"=>$token);
+    $result = $activation->execute($input);
+    if (!is_wp_error($result) || $result->get_error_code() !== "kiln_theme_effect_failed"
+        || wp_get_theme()->get_stylesheet() !== $before || get_option("kiln_mcp_theme_rollback", false)
+        || !is_wp_error($activation->execute($input))) {
+        throw new RuntimeException("M13 fatal frontend did not recover the prior theme.");
+    }
+} finally {
+    delete_option("kiln_m13_fixture_fail_theme");
+    delete_option("kiln_m13_fixture_fail_mode");
+}
 '
 
 # Verify that failed rollback preserves the currently healthy theme and the prior record.
