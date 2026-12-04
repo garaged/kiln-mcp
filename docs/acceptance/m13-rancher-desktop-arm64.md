@@ -45,4 +45,4 @@ Use only a disposable local WordPress site and an administrator account.
 Do not use production credentials, a publicly exposed Docker listener, an arbitrary remote package URL, or an unreviewed PHP archive.
 
 ## Private artifact regression
-The automated multipart suite must verify that a retained ZIP has mode 0600, that a same-digest package changed to mode 0644 is refused, that a same-digest symlink is refused, and that the original restored private file remains eligible. The test adapter is disposable-only. Confirm the suite passes at the acceptance commit; HTTP alias exposure and concurrent lifecycle behavior remain separate release gates.
+The automated multipart suite must verify that a retained ZIP has mode 0600, that a same-digest package changed to mode 0644 is refused, that a same-digest symlink is refused, that a staging directory changed to mode 0755 is refused, and that the original restored private file remains eligible. The test adapter is disposable-only. Confirm the suite passes at the acceptance commit; HTTP alias exposure and concurrent lifecycle behavior remain separate release gates.

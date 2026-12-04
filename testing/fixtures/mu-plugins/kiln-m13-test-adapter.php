@@ -96,5 +96,18 @@ add_action( 'admin_post_kiln_test_artifact_privacy', function () {
 			wp_die( 'ARTIFACT_FIXTURE_FAILED' );
 		}
 	}
-	wp_die( $mode_refused && $link_refused && null !== $store->path_for( $id, $digest ) ? 'ARTIFACT_PRIVACY_PASSED' : 'ARTIFACT_PRIVACY_FAILED' );
+	$directory = dirname( $path );
+	if ( ! chmod( $directory, 0755 ) ) {
+		wp_die( 'ARTIFACT_FIXTURE_FAILED' );
+	}
+	clearstatcache( true, $directory );
+	try {
+		$directory_refused = null === $store->path_for( $id, $digest );
+	} finally {
+		if ( ! chmod( $directory, 0700 ) ) {
+			wp_die( 'ARTIFACT_FIXTURE_FAILED' );
+		}
+		clearstatcache( true, $directory );
+	}
+	wp_die( $mode_refused && $link_refused && $directory_refused && null !== $store->path_for( $id, $digest ) ? 'ARTIFACT_PRIVACY_PASSED' : 'ARTIFACT_PRIVACY_FAILED' );
 } );
