@@ -13,7 +13,11 @@ namespace KilnMcp\Infrastructure\WordPress;
  * Uses a bounded database advisory lock; a disconnected session releases it.
  */
 final class ThemeEffectLock {
-	/** @var bool Whether this PHP request already holds the effect lock. */
+	/**
+	 * Whether this PHP request already holds the effect lock.
+	 *
+	 * @var bool
+	 */
 	private static bool $held = false;
 
 	/**
@@ -43,7 +47,7 @@ final class ThemeEffectLock {
 			$result = $operation();
 		} finally {
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Release the same connection-scoped advisory lock, including after exceptions.
-			$released = $wpdb->get_var( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', $name ) );
+			$released   = $wpdb->get_var( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', $name ) );
 			self::$held = false;
 		}
 
