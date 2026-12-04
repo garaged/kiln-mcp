@@ -96,6 +96,18 @@ final class ThemeWordPressOrgRegistrar {
 	 * @return array<string, string>|WP_Error Fixed result or refusal.
 	 */
 	public function install_theme( array $input ): array|WP_Error {
+		$result = ThemeEffectLock::run( fn(): array|WP_Error => $this->install_theme_effect_locked( $input ) );
+
+		return $result ?? $this->deny( 'theme_effect_lock_unavailable', 'kiln_theme_effect_failed' );
+	}
+
+	/**
+	 * Rechecks and executes the operation under the site-wide Kiln effect lock.
+	 *
+	 * @param array<string, mixed> $input Closed ability input.
+	 * @return array<string, string>|WP_Error Fixed result or refusal.
+	 */
+	private function install_theme_effect_locked( array $input ): array|WP_Error {
 		$permission = $this->can_install_theme( $input );
 		if ( $permission instanceof WP_Error ) {
 			return $permission;

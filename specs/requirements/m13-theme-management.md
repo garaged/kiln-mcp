@@ -39,3 +39,23 @@ The private staging directory shall be dedicated to Kiln. Under the same local l
 The regression suite shall exercise a PHP fatal error after frontend output has started and verify recovery of the previous theme. The regression suite shall cover a failed rollback to an unhealthy prior theme, restoration of the healthy pre-action theme and preservation of its eligible rollback record, followed by a fresh approved successful rollback. It shall exercise a changed package at the native updater boundary, with no installed version change or replay eligibility.
 
 The disposable container suite shall also verify private ZIP non-disclosure for fixed candidate HTTP paths and then exercise the production-profile approximation: read-only flags at real WordPress bootstrap, non-writable root-owned code and parent directories for the PHP worker, writable uploads, authenticated MCP discovery of exactly the 15 admitted read-only tools, successful health discovery, and refusal of both approval pages. Actual server aliases, Nginx/PHP-FPM and HTTPS remain separate staging gates.
+
+
+## Cooperating theme-effect concurrency
+All five Kiln theme-effect executors shall hold the same nonblocking,
+site-specific MySQL/MariaDB advisory lock on the WordPress database connection
+through admission rechecks, approval consumption, native effect, health checks,
+and recovery. A busy, unavailable, reentrant, or unverified-release lock shall
+fail closed. Lock contention shall not consume approval. Closing the database
+session releases the server lock; an interrupted or reconnected operation can
+still leave its outcome uncertain and requires operator inspection.
+
+Before recovering a failed theme switch, Kiln shall refresh the active-theme
+options and refuse to overwrite a different active theme observed after its
+switch. Kiln shall also refresh and recheck the active theme after its health
+probe. A separate WordPress administrator or plugin does not participate in
+the Kiln lock; the external-change check is best effort, not an atomic
+compare-and-swap against independently initiated WordPress changes.
+A real database integration test shall prove contention between separate
+connections, cover all effect adapters, reentrancy and exception cleanup, and
+verify refusal to overwrite an independently changed third theme.

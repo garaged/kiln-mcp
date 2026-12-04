@@ -34,3 +34,15 @@ Exercise failed rollback and fresh recovery, refusal of catalog install over an 
 
 ## Production-profile approximation
 After the mutable container suite, switch only the disposable stack to the read-only profile and enforce root-owned application code. Exercise the actual HTTP MCP allow-list and admin-page denial. Verify fixed private artifact URL candidates before switching profiles. This does not authorize production deployment or alter the hardened server's existing configuration.
+
+
+## Coordinated theme effects
+Use one nonblocking site-specific MySQL/MariaDB advisory lock for all five
+Kiln theme effects, with the existing ZIP artifact lock nested inside it.
+Do not consume approval when contention denies the effect. Refuse reentrant
+acquisition and unverified release; closing a DB session releases the server
+lock. Refresh active-theme options and refuse recovery when a different theme
+is already observed. This coordinates Kiln requests only, assumes a single
+authoritative database server and session-affine connection, and cannot make
+external WordPress changes atomic. A lost connection or independently changed
+theme needs operator inspection; do not claim fully automatic crash recovery.

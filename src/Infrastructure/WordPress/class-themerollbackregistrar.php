@@ -102,6 +102,18 @@ final class ThemeRollbackRegistrar {
 	 * @return array<string, string>|WP_Error Fixed result or refusal.
 	 */
 	public function rollback_theme( array $input ): array|WP_Error {
+		$result = ThemeEffectLock::run( fn(): array|WP_Error => $this->rollback_theme_effect_locked( $input ) );
+
+		return $result ?? $this->deny( 'theme_effect_lock_unavailable', 'kiln_theme_effect_failed' );
+	}
+
+	/**
+	 * Rechecks and executes the operation under the site-wide Kiln effect lock.
+	 *
+	 * @param array<string, mixed> $input Closed ability input.
+	 * @return array<string, string>|WP_Error Fixed result or refusal.
+	 */
+	private function rollback_theme_effect_locked( array $input ): array|WP_Error {
 		$permission = $this->can_rollback_theme( $input );
 		if ( $permission instanceof WP_Error ) {
 			return $permission;
@@ -130,12 +142,12 @@ final class ThemeRollbackRegistrar {
 		}
 
 		switch_theme( $record['previous'] );
-		if ( ! hash_equals( wp_get_theme()->get_stylesheet(), $record['previous'] ) || ! ThemeFrontendHealth::healthy( $record['previous'] ) ) {
-			return $this->recover( $record['active'], 'rollback_health_failed' );
+		if ( ! hash_equals( wp_get_theme()->get_stylesheet(), $record['previous'] ) || ! ThemeFrontendHealth::healthy( $record['previous'] ) || ! hash_equals( ThemeFrontendHealth::current_stylesheet(), $record['previous'] ) ) {
+			return $this->recover( $record['active'], $record['previous'], 'rollback_health_failed' );
 		}
 
 		if ( ! delete_option( ThemeActivationRegistrar::ROLLBACK_OPTION ) ) {
-			return $this->recover( $record['active'], 'rollback_record_clear_failed' );
+			return $this->recover( $record['active'], $record['previous'], 'rollback_record_clear_failed' );
 		}
 
 		$this->audit_store->append( AuditReceipt::create( AuditReceipt::ROLLBACK_THEME_ABILITY_NAME, 'allowed', 'edit_theme_options', 1, gmdate( 'c' ) ) );
@@ -149,12 +161,13 @@ final class ThemeRollbackRegistrar {
 	/**
 	 * Recovers the pre-action theme when the requested rollback fails.
 	 *
-	 * @param string $before Previous active stylesheet.
-	 * @param string $reason Fixed redacted failure reason.
+	 * @param string $before           Previous active stylesheet.
+	 * @param string $expected_current Theme Kiln attempted to activate.
+	 * @param string $reason           Fixed redacted failure reason.
 	 * @return WP_Error Stable effect or recovery failure.
 	 */
-	private function recover( string $before, string $reason ): WP_Error {
-		if ( ! ThemeFrontendHealth::restore( $before ) ) {
+	private function recover( string $before, string $expected_current, string $reason ): WP_Error {
+		if ( ! ThemeFrontendHealth::restore( $before, $expected_current ) ) {
 			return $this->deny( 'rollback_recovery_failed', 'kiln_theme_recovery_failed' );
 		}
 

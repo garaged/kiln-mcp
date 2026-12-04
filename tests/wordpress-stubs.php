@@ -2,6 +2,18 @@
 
 declare(strict_types=1);
 
+class wpdb {
+	public string $options = 'wp_options';
+
+	public function prepare( string $query, mixed ...$args ): string {
+		return $query;
+	}
+
+	public function get_var( ?string $query = null, int $x = 0, int $y = 0 ): mixed {
+		return null;
+	}
+}
+
 class WP_Post {
 	public int $ID;
 	public string $post_title;

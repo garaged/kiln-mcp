@@ -102,10 +102,16 @@ final class ThemeFrontendHealth {
 	/**
 	 * Restores one known prior installed theme and verifies its frontend.
 	 *
-	 * @param string $stylesheet Previous active theme.
+	 * @param string $stylesheet       Previous active theme.
+	 * @param string $expected_current Theme Kiln attempted to activate.
 	 * @return bool Whether recovery was verified.
 	 */
-	public static function restore( string $stylesheet ): bool {
+	public static function restore( string $stylesheet, string $expected_current ): bool {
+		$current = self::current_stylesheet();
+		if ( ! hash_equals( $current, $stylesheet ) && ! hash_equals( $current, $expected_current ) ) {
+			return false;
+		}
+
 		if ( ! wp_get_theme( $stylesheet )->exists() ) {
 			return false;
 		}
@@ -115,6 +121,19 @@ final class ThemeFrontendHealth {
 		}
 
 		return hash_equals( wp_get_theme()->get_stylesheet(), $stylesheet ) && self::healthy( $stylesheet );
+	}
+
+	/**
+	 * Reloads active theme options before checking for outside changes.
+	 *
+	 * @return string Current active stylesheet.
+	 */
+	public static function current_stylesheet(): string {
+		wp_cache_delete( 'alloptions', 'options' );
+		wp_cache_delete( 'stylesheet', 'options' );
+		wp_cache_delete( 'template', 'options' );
+
+		return wp_get_theme()->get_stylesheet();
 	}
 
 	/**

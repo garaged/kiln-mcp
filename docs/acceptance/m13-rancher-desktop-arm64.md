@@ -79,3 +79,15 @@ The catalog suite shall also refuse an already installed target with a new appro
 
 ## Production-profile container acceptance
 After mutable container smoke, the disposable stack is switched to `KILN_MCP_READ_ONLY=true`, `DISALLOW_FILE_MODS=true`, and `DISALLOW_FILE_EDIT=true`, with root-owned non-writable code and a readable non-writable configuration. The actual PHP worker must be unable to write code or parent directories while uploads remain writable. Verify actual authenticated HTTP MCP discovery contains exactly the fixed 15 read tools, health discovery executes, and both administrator approval pages return 403. This is a production-profile approximation using the existing disposable Apache container, not hardened Nginx/PHP-FPM deployment acceptance. The stack is no longer suitable for mutation tests afterward; destroy it before a new manual mutation session.
+
+
+## Theme-effect concurrency acceptance
+The WordPress container suite must exercise the five effect adapters while a
+second database connection owns the site's advisory lock, refusal of nested
+acquisition, lock release after an exception, and recovery when another theme
+becomes active during a probe. Record the actual database topology: this lock
+coordinates Kiln requests only when they use one authoritative MySQL/MariaDB
+server with session-affine connections. It cannot prevent a WordPress admin or
+another plugin changing the theme between checks. If a database connection is
+lost or Kiln reports unverified recovery, inspect the actual active theme and
+site before any retry.

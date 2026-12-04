@@ -96,6 +96,18 @@ final class ThemeUpdateRegistrar {
 	 * @return array<string, string>|WP_Error Fixed result or refusal.
 	 */
 	public function update_theme( array $input ): array|WP_Error {
+		$result = ThemeEffectLock::run( fn(): array|WP_Error => $this->update_theme_effect_locked( $input ) );
+
+		return $result ?? $this->deny( 'theme_effect_lock_unavailable', 'kiln_theme_effect_failed' );
+	}
+
+	/**
+	 * Rechecks and executes the operation under the site-wide Kiln effect lock.
+	 *
+	 * @param array<string, mixed> $input Closed ability input.
+	 * @return array<string, string>|WP_Error Fixed result or refusal.
+	 */
+	private function update_theme_effect_locked( array $input ): array|WP_Error {
 		$permission = $this->can_update_theme( $input );
 		if ( $permission instanceof WP_Error ) {
 			return $permission;
