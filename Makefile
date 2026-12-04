@@ -103,7 +103,7 @@ container-test: container-preflight
 	$(COMPOSE) run --rm --no-deps test-runner
 	$(COMPOSE) exec -T wordpress sh /opt/kiln/scripts/hardened-profile-setup.sh
 	$(COMPOSE) restart wordpress
-	$(COMPOSE) exec -T wordpress sh -ec 'attempt=0; until curl -fsS http://127.0.0.1/wp-login.php -o /dev/null; do attempt=$((attempt + 1)); [ "$attempt" -lt 20 ] || exit 1; sleep 1; done'
+	$(COMPOSE) exec -T wordpress curl --fail --silent --show-error --retry 20 --retry-connrefused --retry-delay 1 http://127.0.0.1/wp-login.php -o /dev/null
 	$(COMPOSE) exec -T --user www-data wordpress sh -ec 'test -r /var/www/html/wp-config.php; test ! -w /var/www/html/wp-config.php; test ! -w /var/www/html; test ! -w /var/www/html/wp-content; test -w /var/www/html/wp-content/uploads; test -z "$$(find /var/www/html/wp-admin /var/www/html/wp-includes /var/www/html/wp-content/plugins /var/www/html/wp-content/themes /var/www/html/wp-content/mu-plugins -writable -print -quit)"'
 	$(COMPOSE) run --rm --no-deps --entrypoint /bin/sh test-runner /opt/kiln/scripts/hardened-profile-smoke.sh
 
