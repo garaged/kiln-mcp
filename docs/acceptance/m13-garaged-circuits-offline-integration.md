@@ -14,9 +14,10 @@ available end-to-end procedure. Add and verify an explicit artifact injection
 path and start with a different active fixture and `garaged-circuits` absent.
 Do not bypass staging isolation or modify its existing namespace by hand.
 
-The existing real-WordPress smoke suite does not yet exercise M13 effects;
-registration-only unit tests and a green CI run do not establish that the
-install, update, activation, or rollback effects work.
+The disposable real-WordPress smoke suite now exercises approved ZIP installation,
+activation, immediate rollback, and failed-frontend recovery. The exact
+Garaged Circuits artifact and K3s staging path remain distinct acceptance gates;
+synthetic fixture evidence is not a substitute for the reviewed theme artifact.
 
 ## Required inputs
 

@@ -55,3 +55,6 @@ The disposable real-WordPress suite shall exercise successful activation and rol
 
 ## Catalog fixture acceptance
 The disposable real WordPress suite shall exercise actual native theme installation and update using deterministic catalog metadata and locally generated versioned ZIPs. Confirm wrong version refusal, replay refusal, resulting installed versions, and preservation of the active theme. The fixture intercepts download transport only in the disposable test adapter; live WordPress.org catalog and package availability remain a separate operator integration gate.
+
+## Storage recovery and capacity
+Use a directory dedicated exclusively to Kiln; do not store other application data there. The disposable multipart suite shall inject an expired path that cannot be deleted, prove retention refuses, restore the path, prove expired and interrupted-write ZIP cleanup while preserving unrelated names, and exceed the ten-record capacity through actual uploads to verify eviction of metadata and bytes. Do not treat this as proof of safe behavior on a distributed filesystem.

@@ -32,3 +32,6 @@ Activation and rollback require both `edit_theme_options` and `switch_themes`. A
 
 ## Native catalog version verification (REQ-M13-002, REQ-M13-004)
 A catalog installation shall refuse an already installed target. Installation and update shall not report success unless the resulting installed theme version matches the approved version identity. Native updates shall refuse a package URL that differs from the exact official URL revalidated before approval consumption. CI shall exercise the native WordPress upgrader against deterministic local ZIP fixtures, including changed identity refusal, replay refusal, and installed version checks; that fixture does not validate live WordPress.org availability or package authenticity.
+
+## Interrupted artifact retention (REQ-M13-002, REQ-M13-006)
+The private staging directory shall be dedicated to Kiln. Under the same local lock, valid retention shall remove untracked exact Kiln-shaped ZIP filenames left by interrupted writes, ignore unrelated filenames, and stop if cleanup cannot complete or more than 64 directory entries are encountered. At most ten tracked archives may remain after successful retention. Test cleanup refusal, recovery, unrelated file preservation and real multipart capacity eviction.

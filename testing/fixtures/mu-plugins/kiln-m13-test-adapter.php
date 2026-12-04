@@ -232,3 +232,44 @@ add_action( 'admin_post_kiln_test_catalog', static function () {
 	}
 	wp_die( 'CATALOG_EFFECTS_PASSED' );
 } );
+
+/* Storage recovery and capacity checks never run outside the disposable stack. */
+add_action( 'admin_post_kiln_test_artifact_recovery', static function () {
+	if ( ! current_user_can( 'manage_options' ) ) {
+		wp_die( 'Denied', '', array( 'response' => 403 ) );
+	}
+	check_admin_referer( 'kiln_mcp_issue_theme_approval' );
+	$phase = sanitize_text_field( wp_unslash( $_POST['phase'] ?? '' ) );
+	$id = sanitize_text_field( wp_unslash( $_POST['artifact'] ?? '' ) );
+	if ( ! preg_match( '/\\A[a-f0-9]{32}\\z/D', $id ) ) {
+		wp_die( 'RECOVERY_FIXTURE_FAILED' );
+	}
+	$path = KILN_MCP_PRIVATE_ARTIFACT_DIR . '/' . $id . '.zip';
+	$orphan = KILN_MCP_PRIVATE_ARTIFACT_DIR . '/' . str_repeat( 'a', 32 ) . '.zip';
+	$unrelated = KILN_MCP_PRIVATE_ARTIFACT_DIR . '/unrelated.fixture';
+	if ( 'block' === $phase ) {
+		if ( ! is_file( $path ) || ! rename( $path, $path . '.fixture' ) || ! mkdir( $path, 0700 ) ) {
+			wp_die( 'RECOVERY_FIXTURE_FAILED' );
+		}
+		wp_die( 'CLEANUP_BLOCKED' );
+	}
+	if ( 'restore' === $phase ) {
+		if ( ! rmdir( $path ) || ! rename( $path . '.fixture', $path ) || file_exists( $orphan ) || file_exists( $unrelated )
+			|| false === file_put_contents( $orphan, 'interrupted disposable write' )
+			|| false === file_put_contents( $unrelated, 'unrelated disposable file' ) ) {
+			wp_die( 'RECOVERY_FIXTURE_FAILED' );
+		}
+		wp_die( 'CLEANUP_RESTORED' );
+	}
+	if ( 'check' === $phase ) {
+		wp_die( ! file_exists( $orphan ) && is_file( $unrelated ) && ! file_exists( $path ) ? 'ORPHAN_REMOVED' : 'RECOVERY_FIXTURE_FAILED' );
+	}
+	if ( 'capacity' === $phase ) {
+		$records = get_option( 'kiln_mcp_theme_artifacts', array() );
+		$files = glob( KILN_MCP_PRIVATE_ARTIFACT_DIR . '/*.zip' );
+		$ids = is_array( $records ) ? array_column( $records, 'id' ) : array();
+		wp_die( count( $ids ) === 10 && is_array( $files ) && count( $files ) === 10
+			&& ! in_array( $id, $ids, true ) && ! file_exists( $path ) ? 'CAPACITY_PASSED' : 'CAPACITY_FAILED' );
+	}
+	wp_die( 'RECOVERY_FIXTURE_FAILED' );
+} );

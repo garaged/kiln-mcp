@@ -96,6 +96,26 @@ if ! grep -q 'ARTIFACT_EXPIRED' "$work/expire"; then
   echo "M13 could not expire the stored fixture." >&2
   exit 1
 fi
+# An undeletable expired path must prevent new retention, not lose metadata.
+for phase in block restore; do
+  curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -b "$work/cookies" \
+    --data-urlencode 'action=kiln_test_artifact_recovery' --data-urlencode "_wpnonce=$nonce" \
+    --data-urlencode "artifact=$artifact" --data-urlencode "phase=$phase" \
+    "$base/wp-admin/admin-post.php" -o "$work/$phase"
+  if [ "$phase" = block ]; then
+    grep -q 'CLEANUP_BLOCKED' "$work/$phase"
+    curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -b "$work/cookies" \
+      -F "_wpnonce=$nonce" -F 'kiln_mcp_retain_theme_archive=1' \
+      -F "kiln_mcp_theme_archive=@$work/theme.zip;type=application/zip" \
+      "$base/wp-admin/tools.php?page=kiln-mcp-theme-approvals" -o "$work/blocked-upload"
+    if ! grep -q 'refused by Kiln safety checks' "$work/blocked-upload" || grep -q 'Scanned ZIP retained' "$work/blocked-upload"; then
+      echo "M13 accepted retention after failed cleanup." >&2
+      exit 1
+    fi
+  else
+    grep -q 'CLEANUP_RESTORED' "$work/$phase"
+  fi
+done
 curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -b "$work/cookies" \
   -F "_wpnonce=$nonce" -F 'kiln_mcp_retain_theme_archive=1' \
   -F "kiln_mcp_theme_archive=@$work/theme.zip;type=application/zip" \
@@ -112,6 +132,31 @@ if ! grep -q 'ARTIFACT_REMOVED' "$work/removed"; then
   echo "M13 did not remove the expired artifact bytes." >&2
   exit 1
 fi
+
+# An interrupted write is removed, without removing unrelated files.
+curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -b "$work/cookies" \
+  --data-urlencode 'action=kiln_test_artifact_recovery' --data-urlencode "_wpnonce=$nonce" \
+  --data-urlencode "artifact=$artifact" --data-urlencode 'phase=check' \
+  "$base/wp-admin/admin-post.php" -o "$work/recovery"
+grep -q 'ORPHAN_REMOVED' "$work/recovery"
+
+# One retained artifact plus ten uploads must evict the original and keep ten files.
+oldest="$(php -r '$s=file_get_contents($argv[1]); if (preg_match("/Artifact ID: ([a-f0-9]{32})/", $s, $m)) echo $m[1];' "$work/reupload")"
+test -n "$oldest"
+i=0
+while [ "$i" -lt 10 ]; do
+  curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -b "$work/cookies" \
+    -F "_wpnonce=$nonce" -F 'kiln_mcp_retain_theme_archive=1' \
+    -F "kiln_mcp_theme_archive=@$work/theme.zip;type=application/zip" \
+    "$base/wp-admin/tools.php?page=kiln-mcp-theme-approvals" -o "$work/capacity-upload"
+  grep -q 'Scanned ZIP retained' "$work/capacity-upload"
+  i=$((i + 1))
+done
+curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -b "$work/cookies" \
+  --data-urlencode 'action=kiln_test_artifact_recovery' --data-urlencode "_wpnonce=$nonce" \
+  --data-urlencode "artifact=$oldest" --data-urlencode 'phase=capacity' \
+  "$base/wp-admin/admin-post.php" -o "$work/capacity"
+grep -q 'CAPACITY_PASSED' "$work/capacity"
 
 # The same authenticated endpoint must reject executable patterns and invalid nonces.
 php -r '

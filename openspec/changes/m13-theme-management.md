@@ -25,3 +25,6 @@ After an approved switch, verify a separate uncached homepage response using a s
 
 ## Native catalog effect verification
 Reject catalog installation over an existing target, verify installed version identity after both native effects, and bind the native update download to the previously admitted exact official package URL. Exercise catalog metadata and download transport through disposable local fixtures only; production code continues to use native WordPress.org integration.
+
+## Interrupted retention recovery
+Scavenge exact untracked Kiln ZIP names in the dedicated private directory while holding the artifact lock; never traverse entries or delete unrelated names. Bound scanning, refuse failed cleanup, and verify that real multipart uploads retain at most ten archives. Operator intervention is required if the directory is corrupted or unexpectedly crowded.

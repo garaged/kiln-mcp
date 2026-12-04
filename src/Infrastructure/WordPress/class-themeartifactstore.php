@@ -15,9 +15,10 @@ use KilnMcp\Capability\ThemeManagement\ThemeArchiveScanner;
  * Retains only an opaque ID and digest after a locally uploaded archive passes.
  */
 final class ThemeArtifactStore {
-	private const OPTION_NAME   = 'kiln_mcp_theme_artifacts';
-	private const MAX_ARTIFACTS = 10;
-	private const MAX_AGE       = 3600;
+	private const OPTION_NAME           = 'kiln_mcp_theme_artifacts';
+	private const MAX_ARTIFACTS         = 10;
+	private const MAX_AGE               = 3600;
+	private const MAX_DIRECTORY_ENTRIES = 64;
 
 	/**
 	 * Scans and moves one locally-uploaded ZIP into a controlled uploads location.
@@ -94,7 +95,7 @@ final class ThemeArtifactStore {
 	 * @return array{id: string, digest: string}|null Retained reference or refusal.
 	 */
 	private function retain_locked( string $uploaded_path, string $digest, string $directory ): ?array {
-		if ( ! $this->prune() ) {
+		if ( ! $this->prune() || ! $this->remove_orphans( $directory ) ) {
 			return null;
 		}
 
@@ -207,6 +208,48 @@ final class ThemeArtifactStore {
 		}
 
 		return $kept === $records || update_option( self::OPTION_NAME, $kept, false );
+	}
+
+	/**
+	 * Removes untracked Kiln-shaped archives left by an interrupted write.
+	 *
+	 * The directory is dedicated to Kiln. Never delete unrelated names or
+	 * traverse a directory entry. The caller holds the exclusive local lock.
+	 *
+	 * @param string $directory Validated private directory.
+	 * @return bool Whether the bounded orphan scan completed safely.
+	 */
+	private function remove_orphans( string $directory ): bool {
+		$ids     = array_column( $this->records(), 'id' );
+		$entries = 0;
+		try {
+			foreach ( new \DirectoryIterator( $directory ) as $entry ) {
+				if ( $entry->isDot() ) {
+					continue;
+				}
+
+				++$entries;
+				if ( self::MAX_DIRECTORY_ENTRIES < $entries ) {
+					return false;
+				}
+
+				$name = $entry->getFilename();
+				if ( 1 !== preg_match( '/\\A([a-f0-9]{32})\\.zip\\z/D', $name, $matches ) || in_array( $matches[1], $ids, true ) ) {
+					continue;
+				}
+
+				$path = $directory . '/' . $name;
+				wp_delete_file( $path );
+				clearstatcache( true, $path );
+				if ( file_exists( $path ) || is_link( $path ) ) {
+					return false;
+				}
+			}
+		} catch ( \UnexpectedValueException ) {
+			return false;
+		}
+
+		return true;
 	}
 
 	/**
