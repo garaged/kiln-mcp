@@ -16,6 +16,8 @@ final class ThemeFrontendHealth {
 	private const QUERY  = 'kiln_theme_probe';
 	private const HEADER = 'X-Kiln-Theme-Health';
 
+	private static ?string $completion_marker = null;
+
 	/**
 	 * Probes only the configured home URL without forwarding credentials or redirects.
 	 *
@@ -42,7 +44,7 @@ final class ThemeFrontendHealth {
 				'timeout'             => 5,
 				'redirection'         => 0,
 				'sslverify'           => true,
-				'limit_response_size' => 65536,
+				'limit_response_size' => 2097152,
 				'headers'             => array( 'Cache-Control' => 'no-cache, no-store' ),
 			)
 		);
@@ -53,7 +55,7 @@ final class ThemeFrontendHealth {
 		$marker = wp_remote_retrieve_header( $response, self::HEADER );
 		return is_string( $marker )
 			&& hash_equals( self::sign( 'result:' . $challenge . ':' . $stylesheet ), $marker )
-			&& '' !== trim( wp_remote_retrieve_body( $response ) );
+			&& str_contains( wp_remote_retrieve_body( $response ), '<!-- kiln-theme-health:' . self::sign( 'complete:' . $challenge . ':' . $stylesheet ) . ' -->' );
 	}
 
 	/**
@@ -68,8 +70,28 @@ final class ThemeFrontendHealth {
 			return;
 		}
 
+		$stylesheet              = wp_get_theme()->get_stylesheet();
+		self::$completion_marker = self::sign( 'complete:' . $matches[1] . ':' . $stylesheet );
 		nocache_headers();
-		header( self::HEADER . ': ' . self::sign( 'result:' . $matches[1] . ':' . wp_get_theme()->get_stylesheet() ) );
+		header( self::HEADER . ': ' . self::sign( 'result:' . $matches[1] . ':' . $stylesheet ) );
+	}
+
+	/**
+	 * Emits a signed completion marker only after the frontend footer and no fatal error.
+	 *
+	 * @return void
+	 */
+	public static function send_probe_completion(): void {
+		if ( null === self::$completion_marker || 0 === did_action( 'wp_footer' ) ) {
+			return;
+		}
+
+		$error = error_get_last();
+		if ( is_array( $error ) && in_array( $error['type'], array( E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR, E_USER_ERROR, E_RECOVERABLE_ERROR ), true ) ) {
+			return;
+		}
+
+		echo '<!-- kiln-theme-health:' . esc_html( self::$completion_marker ) . ' -->';
 	}
 
 	/**
