@@ -1057,10 +1057,11 @@ try {
 } finally {
     delete_option("kiln_m13_fixture_fail_theme");
 }
-/* A real fatal after output must not be mistaken for a healthy 200 response. */
+/* Fatals after output and within the footer must not pass as healthy. */
 update_option("kiln_m13_fixture_fail_theme", $target, false);
-update_option("kiln_m13_fixture_fail_mode", "fatal", false);
 try {
+  foreach (array("fatal", "footer_fatal") as $mode) {
+    update_option("kiln_m13_fixture_fail_mode", $mode, false);
     $identity = hash("sha256", (string) $theme->get("Version"));
     $token = $store->issue("activate", $target, $identity, $before);
     $input = array("target"=>$target, "identity"=>$identity, "expected_active_stylesheet"=>$before, "approval_token"=>$token);
@@ -1070,6 +1071,7 @@ try {
         || !is_wp_error($activation->execute($input))) {
         throw new RuntimeException("M13 fatal frontend did not recover the prior theme.");
     }
+  }
 } finally {
     delete_option("kiln_m13_fixture_fail_theme");
     delete_option("kiln_m13_fixture_fail_mode");
