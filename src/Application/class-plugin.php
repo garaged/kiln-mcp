@@ -131,6 +131,7 @@ final class Plugin {
 			add_action( 'wp_abilities_api_init', array( $workflow_registrar, 'register_abilities' ) );
 			add_action( 'wp_abilities_api_init', array( $extension_registrar, 'register_abilities' ) );
 			add_action( 'send_headers', array( ThemeFrontendHealth::class, 'send_probe_header' ) );
+			add_action( 'shutdown', array( ThemeFrontendHealth::class, 'send_probe_completion' ), PHP_INT_MAX );
 			add_action( 'wp_abilities_api_init', array( $theme_activation_registrar, 'register_ability' ) );
 			add_action( 'wp_abilities_api_init', array( $theme_rollback_registrar, 'register_ability' ) );
 			add_action( 'wp_abilities_api_init', array( $theme_install_registrar, 'register_ability' ) );
