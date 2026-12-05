@@ -239,5 +239,7 @@ The bootstrap downloads the official test dependency; the runtime containers
 have no public network route. The target removes its uniquely named Compose
 project and temporary certificate on completion or failure. It checks TLS
 verification, read-only MCP, worker filesystem permissions, selected Nginx
-denials and a signed frontend probe. This fixture does not validate production
+denials. A second phase switches only the disposable Kiln read-only flag to
+exercise its signed probe hooks; file modification prohibitions and ownership
+remain unchanged. This fixture does not validate production
 configuration, real certificates, server aliases or database topology.

@@ -80,8 +80,10 @@ A disposable Nginx/PHP-FPM environment shall use TLS with explicit CA and
 hostname verification, root-owned non-writable application code, writable
 uploads, and the Kiln read-only/file-modification-disabled profile. It shall
 verify authenticated HTTPS MCP membership and discovery, anonymous refusal,
-approval-page refusal, sensitive-path denial, and a signed frontend health
-probe in a PHP-FPM worker. It shall reject a certificate hostname mismatch and
+approval-page refusal, and sensitive-path denial in read-only mode. A separate
+probe phase shall temporarily disable only the Kiln read-only profile in the
+disposable stack, retain disabled file modifications and non-writable code,
+and verify a signed frontend health probe in a PHP-FPM worker. It shall reject a certificate hostname mismatch and
 prove runtime public TCP egress is unavailable. Bootstrap-only network access
 for official test dependencies shall be separate from the internal runtime
 network. No production site or backup is admitted. The fixture is not evidence

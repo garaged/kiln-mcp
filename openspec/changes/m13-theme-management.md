@@ -65,7 +65,9 @@ unavailability is a visible failure, not a fixture fallback.
 Exercise the read-only profile, root-owned code and writable uploads in a
 separate disposable Nginx/PHP-FPM deployment. A private, ephemeral test CA
 supports certificate and hostname verification without disabling TLS checks.
-The PHP worker runs Kiln's signed frontend probe through the same HTTPS URL;
-a wrong hostname must fail verification. Isolate runtime containers from public
+A second phase changes only the disposable Kiln read-only flag so its signed
+probe hooks are registered; filesystem write restrictions and WordPress file
+modification prohibitions stay enabled. The PHP worker runs the signed probe
+through the same HTTPS URL; a wrong hostname must fail verification. Isolate runtime containers from public
 egress after the bootstrap-only download step. Actual production host security,
 database topology, aliases and operator deployment remain separately validated.

@@ -483,4 +483,5 @@ requirements:
       - testing/compose.hardened-fpm.yaml
       - testing/scripts/hardened-fpm-test.sh
       - testing/scripts/hardened-fpm-smoke.sh
+      - testing/scripts/hardened-fpm-probe.sh
       - .github/workflows/hardened-fpm.yml

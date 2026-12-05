@@ -94,15 +94,5 @@ for path in /wp-config.php /.env /wp-content/uploads/fixture.php; do
   }
 done
 
-# The nonce-protected fixture invokes Kiln's signed probe in the real FPM
-# worker, verifies the configured HTTPS site and rejects a TLS hostname mismatch.
-curl --noproxy '*' -fsS --cacert "$ca" -b "$work/cookies" \
-  "$base/wp-admin/tools.php?page=kiln-hardened-tls-fixture" -o "$work/probe-page"
-nonce="$(php -r '$s=file_get_contents($argv[1]); if (preg_match("/name=\"kiln_tls_nonce\" value=\"([^\"]+)\"/", $s, $m)) echo $m[1];' "$work/probe-page")"
-test -n "$nonce"
-curl --noproxy '*' -fsS --cacert "$ca" -b "$work/cookies" \
-  --data-urlencode 'action=kiln_hardened_tls_probe' --data-urlencode "kiln_tls_nonce=$nonce" \
-  "$base/wp-admin/admin-post.php" -o "$work/probe"
-grep -q 'TLS_FRONTEND_PROBE_PASSED' "$work/probe"
 unset password
-echo "Hardened read-only MCP, Nginx restrictions and FPM TLS probe passed."
+echo "Hardened read-only HTTPS MCP and Nginx restrictions passed."

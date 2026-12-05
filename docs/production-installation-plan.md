@@ -97,6 +97,8 @@ The cross-repository synthetic K3s mode is developed in Garaged Circuits draft P
 
 A separate disposable Nginx/PHP-FPM fixture exercises the read-only Kiln
 profile over certificate-verified HTTPS, with an internal runtime network and
-root-owned application code. It is a regression tool, not a reproduction or
+root-owned application code. Its separate signed-probe phase changes only the
+disposable Kiln read-only flag, keeping file modifications disabled. It is a
+regression tool, not a reproduction or
 acceptance of the actual host. Record its CI result separately from the exact
 artifact and operator-controlled deployment rehearsal.

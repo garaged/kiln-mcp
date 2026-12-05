@@ -44,6 +44,7 @@ openssl req -x509 -newkey rsa:2048 -nodes -sha256 -days 1 \
   -out "$KILN_FPM_TEST_CERT" >/dev/null 2>&1
 chmod 0644 "$KILN_FPM_TEST_CERT" "$KILN_FPM_TEST_KEY"
 compose up --build --wait wordpress-fpm nginx
+verify_permissions() {
 compose exec -T --user www-data wordpress-fpm sh -ec '
   test -r /var/www/html/wp-config.php
   test ! -w /var/www/html/wp-config.php
@@ -52,6 +53,9 @@ compose exec -T --user www-data wordpress-fpm sh -ec '
   test -w /var/www/html/wp-content/uploads
   test -z "$(find /var/www/html/wp-admin /var/www/html/wp-includes /var/www/html/wp-content/plugins /var/www/html/wp-content/themes /var/www/html/wp-content/mu-plugins -writable -print -quit)"
 '
+}
+verify_permissions
+
 # A positive local HTTPS control is exercised by the runner. Refuse public TCP
 # from the PHP container on the runtime-only internal network.
 compose exec -T --user www-data wordpress-fpm php -r '
@@ -59,4 +63,11 @@ $socket = @stream_socket_client("tcp://1.1.1.1:443", $errno, $error, 3);
 if (false !== $socket) { fclose($socket); exit(1); }
 '
 compose run --rm --no-deps test-runner
+
+# Probe hooks are deliberately absent in read-only mode. Switch only Kiln's
+# profile for a second test phase; core file modifications remain disabled.
+compose exec -T wordpress-fpm wp config set KILN_MCP_READ_ONLY false --raw --type=constant --allow-root --path=/var/www/html
+compose restart wordpress-fpm
+verify_permissions
+compose run --rm --no-deps --entrypoint /bin/sh test-runner /opt/kiln/scripts/hardened-fpm-probe.sh
 echo "Disposable hardened Nginx/PHP-FPM HTTPS integration passed."
