@@ -59,3 +59,6 @@ compare-and-swap against independently initiated WordPress changes.
 A real database integration test shall prove contention between separate
 connections, cover all effect adapters, reentrancy and exception cleanup, and
 verify refusal to overwrite an independently changed third theme.
+
+## Native upgrader in MCP requests (REQ-M13-002, REQ-M13-004)
+ZIP installation, WordPress.org installation, and theme updates shall load the native filesystem and upgrader dependencies in non-admin requests as well as administrator requests. Exceptions during native effects shall produce a redacted failure and local audit receipt; consumed approvals are not restored and the operator must inspect potentially partial effects. Container CI shall exercise scanned ZIP installation and replay through the actual authenticated MCP HTTP endpoint, inject an upgrader exception, verify its audit record and redaction, and require a fresh approval before success. Catalog fixture tests do not by themselves prove catalog effects over HTTP.

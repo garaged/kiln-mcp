@@ -46,3 +46,6 @@ is already observed. This coordinates Kiln requests only, assumes a single
 authoritative database server and session-affine connection, and cannot make
 external WordPress changes atomic. A lost connection or independently changed
 theme needs operator inspection; do not claim fully automatic crash recovery.
+
+## Native upgrader HTTP bootstrap
+Load WordPress filesystem and native theme-upgrader dependencies for ZIP and catalog installation and updates, including requests without admin bootstrap. Record native upgrader exceptions as redacted failures; an exception may occur after approval consumption or a partial filesystem effect. Exercise the ZIP path and exception handling through actual authenticated MCP HTTP, not only admin-post or WP-CLI fixtures. Live catalog access remains a separate gate.

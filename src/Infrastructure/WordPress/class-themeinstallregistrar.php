@@ -148,13 +148,18 @@ final class ThemeInstallRegistrar {
 			return $this->deny( 'approval_or_state_unavailable', 'kiln_theme_approval_unavailable' );
 		}
 
-		if ( ! $this->load_upgrader() ) {
-			return $this->deny( 'upgrader_unavailable', 'kiln_theme_effect_failed' );
+		try {
+			if ( ! ThemeUpgraderLoader::load() ) {
+				return $this->deny( 'upgrader_unavailable', 'kiln_theme_effect_failed' );
+			}
+
+			$upgrader = new \Theme_Upgrader( new \Automatic_Upgrader_Skin() );
+			$result   = $upgrader->install( $artifact_path, array( 'clear_update_cache' => true ) );
+			$theme    = wp_get_theme( $request->target );
+		} catch ( \Throwable ) {
+			return $this->deny( 'upgrader_exception', 'kiln_theme_effect_failed' );
 		}
 
-		$upgrader = new \Theme_Upgrader( new \Automatic_Upgrader_Skin() );
-		$result   = $upgrader->install( $artifact_path, array( 'clear_update_cache' => true ) );
-		$theme    = wp_get_theme( $request->target );
 		if ( true !== $result || ! $theme->exists() ) {
 			return $this->deny( 'install_failed', 'kiln_theme_effect_failed' );
 		}
@@ -181,26 +186,6 @@ final class ThemeInstallRegistrar {
 		}
 
 		return $path;
-	}
-
-	/**
-	 * Loads only WordPress' native upgrader implementation.
-	 *
-	 * @return bool Whether the native upgrader is available.
-	 */
-	private function load_upgrader(): bool {
-		if ( class_exists( '\\Theme_Upgrader' ) && class_exists( '\\Automatic_Upgrader_Skin' ) ) {
-			return true;
-		}
-
-		$wordpress_root = defined( 'ABSPATH' ) ? constant( 'ABSPATH' ) : null;
-		if ( ! is_string( $wordpress_root ) || '' === $wordpress_root ) {
-			return false;
-		}
-
-		require_once $wordpress_root . 'wp-admin/includes/class-wp-upgrader.php';
-
-		return class_exists( '\\Theme_Upgrader' ) && class_exists( '\\Automatic_Upgrader_Skin' );
 	}
 
 	/**

@@ -422,6 +422,7 @@ requirements:
       - src/Infrastructure/WordPress/class-themewordpressorgregistrar.php
       - src/Infrastructure/WordPress/class-themeartifactstore.php
       - src/Infrastructure/WordPress/class-themeinstallregistrar.php
+      - src/Infrastructure/WordPress/class-themeupgraderloader.php
       - tests/Unit/ThemeArchiveScannerTest.php
       - testing/scripts/theme-upload-smoke.sh
   - id: REQ-M13-003

@@ -114,16 +114,158 @@ if [ -z "$token" ]; then
   echo "M13 could not issue an install approval for the uploaded fixture." >&2
   exit 1
 fi
-for attempt in first replay; do
-  curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -b "$work/cookies" \
-    --data-urlencode 'action=kiln_test_install' --data-urlencode "_wpnonce=$nonce" \
-    --data-urlencode "identity=$digest" --data-urlencode "artifact=$artifact" --data-urlencode "token=$token" \
-    "$base/wp-admin/admin-post.php" -o "$work/$attempt"
-done
-if ! grep -q 'INSTALL_SUCCEEDED' "$work/first" || ! grep -q 'INSTALL_REFUSED' "$work/replay"; then
-  echo "M13 ZIP installation or replay refusal failed." >&2
+# Exercise the real MCP HTTP transport. The admin-post bridge preloads WordPress
+# admin files and cannot detect missing dependencies in REST/MCP requests.
+http_password="$(wp user application-password create kiln-admin "M13 HTTP ZIP install" --porcelain --allow-root --path=/var/www/html | tr -d ' ')"
+active_theme="$(wp option get stylesheet --allow-root --path=/var/www/html)"
+if [ -z "$http_password" ] || [ -z "$active_theme" ]; then
+  echo "M13 MCP HTTP test could not prepare its administrator." >&2
   exit 1
 fi
+run_mcp_zip_test() {
+if ! KILN_HTTP_PASSWORD="$http_password" KILN_HTTP_ACTIVE="$active_theme" \
+  KILN_HTTP_ARTIFACT="$artifact" KILN_HTTP_DIGEST="$digest" KILN_HTTP_TOKEN="$token" \
+  KILN_HTTP_INJECT_FAILURE="${KILN_HTTP_INJECT_FAILURE:-0}" php <<'PHP'
+<?php
+declare(strict_types=1);
+
+function m13_http_request(array $payload, string $auth, ?string $session = null): array {
+    $host = getenv('KILN_MCP_PUBLIC_HOST') ?: '127.0.0.1:8080';
+    $headers = array(
+        'Host: ' . $host,
+        'Content-Type: application/json',
+        'Accept: application/json, text/event-stream',
+        'Authorization: ' . $auth,
+    );
+    if (null !== $session) {
+        $headers[] = 'Mcp-Session-Id: ' . $session;
+        $headers[] = 'Mcp-Protocol-Version: 2025-11-25';
+    }
+    $context = stream_context_create(array('http' => array(
+        'method' => 'POST',
+        'header' => implode("\r\n", $headers),
+        'content' => json_encode($payload, JSON_THROW_ON_ERROR),
+        'ignore_errors' => true,
+        'timeout' => 30,
+    )));
+    $body = file_get_contents('http://wordpress/?rest_route=/kiln-mcp/mcp', false, $context);
+    $response_headers = $http_response_header ?? array();
+    if (!is_string($body) || !str_starts_with($response_headers[0] ?? '', 'HTTP/1.1 2')) {
+        throw new RuntimeException('M13 MCP HTTP request failed.');
+    }
+    return array($body, $response_headers);
+}
+
+try {
+    $auth = 'Basic ' . base64_encode('kiln-admin:' . getenv('KILN_HTTP_PASSWORD'));
+    list($body, $headers) = m13_http_request(array(
+        'jsonrpc' => '2.0', 'id' => 1, 'method' => 'initialize',
+        'params' => array(
+            'protocolVersion' => '2025-11-25',
+            'capabilities' => new stdClass(),
+            'clientInfo' => array('name' => 'm13-zip-http', 'version' => '1'),
+        ),
+    ), $auth);
+    $init = json_decode($body, true, 512, JSON_THROW_ON_ERROR);
+    $session = null;
+    foreach ($headers as $header) {
+        if (str_starts_with(strtolower($header), 'mcp-session-id:')) {
+            $session = trim(substr($header, strlen('mcp-session-id:')));
+        }
+    }
+    if (!is_string($session) || '' === $session || 1 !== ($init['id'] ?? null) || !isset($init['result'])) {
+        throw new RuntimeException('M13 MCP initialization failed.');
+    }
+    m13_http_request(array(
+        'jsonrpc' => '2.0', 'method' => 'notifications/initialized', 'params' => new stdClass(),
+    ), $auth, $session);
+    $arguments = array(
+        'target' => 'kiln-upload-fixture',
+        'identity' => getenv('KILN_HTTP_DIGEST'),
+        'expected_active_stylesheet' => getenv('KILN_HTTP_ACTIVE'),
+        'approval_token' => getenv('KILN_HTTP_TOKEN'),
+        'artifact_id' => getenv('KILN_HTTP_ARTIFACT'),
+    );
+    $injected_failure = '1' === getenv('KILN_HTTP_INJECT_FAILURE');
+    foreach ($injected_failure ? array(2) : array(2, 3) as $id) {
+        list($body) = m13_http_request(array(
+            'jsonrpc' => '2.0', 'id' => $id, 'method' => 'tools/call',
+            'params' => array('name' => 'kiln-install-uploaded-theme', 'arguments' => $arguments),
+        ), $auth, $session);
+        $response = json_decode($body, true, 512, JSON_THROW_ON_ERROR);
+        $result = $response['result'] ?? array();
+        if ($id !== ($response['id'] ?? null) || !is_array($result)) {
+            throw new RuntimeException('M13 MCP install returned an invalid response.');
+        }
+        if ($injected_failure) {
+            if (true !== ($result['isError'] ?? false)
+                || str_contains(json_encode($result, JSON_THROW_ON_ERROR), 'sensitive-upgrader-fixture')) {
+                throw new RuntimeException('M13 upgrader exception was not safely refused.');
+            }
+            continue;
+        }
+        if (2 === $id && (
+            true === ($result['isError'] ?? false)
+            || 'kiln-upload-fixture' !== ($result['structuredContent']['stylesheet'] ?? null)
+            || getenv('KILN_HTTP_DIGEST') !== ($result['structuredContent']['identity'] ?? null)
+        )) {
+            throw new RuntimeException('M13 MCP HTTP ZIP install failed.');
+        }
+        if (3 === $id && true !== ($result['isError'] ?? false)) {
+            throw new RuntimeException('M13 MCP HTTP install replay was not refused.');
+        }
+    }
+} catch (Throwable $error) {
+    fwrite(STDERR, $error->getMessage() . PHP_EOL);
+    exit(1);
+}
+PHP
+then
+  echo "M13 authenticated MCP HTTP ZIP installation failed." >&2
+  exit 1
+fi
+}
+# First prove native upgrader exceptions remain redacted and produce an audit.
+wp option update kiln_m13_fixture_throw_upgrader 1 --allow-root --path=/var/www/html >/dev/null
+KILN_HTTP_INJECT_FAILURE=1 run_mcp_zip_test
+wp option delete kiln_m13_fixture_throw_upgrader --allow-root --path=/var/www/html >/dev/null
+wp eval --allow-root --path=/var/www/html '
+$receipts = get_option("kiln_mcp_audit_receipts", array());
+$receipt = is_array($receipts) ? end($receipts) : false;
+if (!is_array($receipt) || "kiln/install-uploaded-theme" !== ($receipt["ability"] ?? null)
+    || "denied" !== ($receipt["outcome"] ?? null) || "upgrader_exception" !== ($receipt["caller_capability_class"] ?? null)) {
+    throw new RuntimeException("M13 did not record a redacted upgrader exception.");
+}
+'
+# The failed attempt consumed its approval. Issue a new one for the same scanned ZIP.
+curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -b "$work/cookies" \
+  --data-urlencode "_wpnonce=$nonce" --data-urlencode 'kiln_mcp_issue_theme_install_approval=1' \
+  --data-urlencode 'kiln_mcp_install_stylesheet=kiln-upload-fixture' \
+  --data-urlencode "kiln_mcp_artifact_id=$artifact" --data-urlencode "kiln_mcp_artifact_digest=$digest" \
+  "$base/wp-admin/tools.php?page=kiln-mcp-theme-approvals" -o "$work/approval-retry"
+token="$(php -r '$s=file_get_contents($argv[1]); if (preg_match("/One-time approval token \\(copy now\\): ([a-f0-9]{64})/", $s, $m)) echo $m[1];' "$work/approval-retry")"
+if [ -z "$token" ]; then
+  echo "M13 could not reissue approval after the failed effect." >&2
+  exit 1
+fi
+KILN_HTTP_INJECT_FAILURE=0 run_mcp_zip_test
+# Also verify the approval itself was consumed; state-based replay refusal alone
+# would not distinguish an unconsumed approval from an already installed theme.
+KILN_HTTP_TOKEN="$token" KILN_HTTP_DIGEST="$digest" KILN_HTTP_ACTIVE="$active_theme" \
+  wp eval --allow-root --path=/var/www/html '
+$store = new \KilnMcp\Infrastructure\WordPress\ThemeApprovalStore();
+if ($store->consume(
+    \KilnMcp\Capability\ThemeManagement\ThemeAction::INSTALL_UPLOADED_ZIP,
+    "kiln-upload-fixture",
+    getenv("KILN_HTTP_DIGEST"),
+    getenv("KILN_HTTP_ACTIVE"),
+    getenv("KILN_HTTP_TOKEN")
+)) {
+    throw new RuntimeException("M13 MCP HTTP install did not consume its approval.");
+}
+'
+
+unset http_password token
 
 # Expire the retained fixture, then prove the next valid upload prunes its bytes.
 curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -b "$work/cookies" \
