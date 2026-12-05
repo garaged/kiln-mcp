@@ -59,3 +59,13 @@ It seeds an older official release only inside the disposable fixture, verifies
 resulting version identities and one-time approval consumption, and cleans up
 the Compose project. No production or backup input is admitted. Upstream
 unavailability is a visible failure, not a fixture fallback.
+
+
+## Hardened Nginx/PHP-FPM HTTPS fixture
+Exercise the read-only profile, root-owned code and writable uploads in a
+separate disposable Nginx/PHP-FPM deployment. A private, ephemeral test CA
+supports certificate and hostname verification without disabling TLS checks.
+The PHP worker runs Kiln's signed frontend probe through the same HTTPS URL;
+a wrong hostname must fail verification. Isolate runtime containers from public
+egress after the bootstrap-only download step. Actual production host security,
+database topology, aliases and operator deployment remain separately validated.

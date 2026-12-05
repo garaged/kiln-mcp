@@ -124,8 +124,20 @@ startup log were not supplied. The initial staging checkout was
 checkout SHA for the corrected run. These reported image IDs are evidence,
 not immutable image pins.
 
-The user did not report testing every route, negative condition, live
-WordPress.org installation/update, HTTPS/proxy configuration, actual
+The user did not report testing every route, negative condition,
+HTTPS/proxy configuration, actual
 production database topology, or production deployment. CI fixture and
 separate hosted tests provide additional evidence but do not replace those
 gates. No production backup or credentials were used.
+
+
+## Live WordPress.org integration in CI
+
+[Live catalog CI run 47538921934](https://github.com/garaged/kiln-mcp/actions/runs/47538921934)
+passed on `4a9f0d0a17c7e49f34ec42f3077346aa47746581`. In a disposable
+network-enabled WordPress container, the test obtained admin approvals and
+installed the actual inactive WordPress.org Twenty Twenty-Four theme at 1.6
+through MCP, then seeded its official 1.0 release and updated it to 1.6
+through MCP. It verified result identities, consumed approvals and unchanged
+active theme, without catalog/package transport fixtures. This is a snapshot
+of upstream availability, not production or host acceptance.

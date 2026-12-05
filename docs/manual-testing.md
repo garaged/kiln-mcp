@@ -229,3 +229,15 @@ Use `make container-logs` before teardown if the test fails. The target refuses
 a WordPress site without the expected disposable fixture identity. This test
 does not establish production network policy, server permissions, or HTTPS
 deployment behavior.
+
+
+## M13 hardened Nginx/PHP-FPM HTTPS fixture
+
+Run `make container-hardened-fpm` to create a separate disposable stack with
+Nginx, PHP-FPM, a temporary local test CA and internal-only runtime networking.
+The bootstrap downloads the official test dependency; the runtime containers
+have no public network route. The target removes its uniquely named Compose
+project and temporary certificate on completion or failure. It checks TLS
+verification, read-only MCP, worker filesystem permissions, selected Nginx
+denials and a signed frontend probe. This fixture does not validate production
+configuration, real certificates, server aliases or database topology.

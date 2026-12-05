@@ -27,3 +27,8 @@ Live catalog verification runs only in an explicitly network-enabled,
 disposable WordPress fixture. The tested upstream theme remains inactive;
 production and real backups are not inputs. An unavailable catalog is reported
 as an unavailable integration gate rather than replaced with a mock.
+
+
+Validate a production-like read-only deployment using disposable
+Nginx/PHP-FPM over verified HTTPS before considering any separate operator
+acceptance. No production configuration or credentials enter the fixture.

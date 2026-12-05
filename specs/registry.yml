@@ -476,3 +476,11 @@ requirements:
       - testing/scripts/live-catalog-smoke.sh
       - .github/workflows/catalog-live.yml
       - docs/manual-testing.md
+
+  - id: REQ-M13-009
+    source: specs/requirements/m13-theme-management.md
+    validation:
+      - testing/compose.hardened-fpm.yaml
+      - testing/scripts/hardened-fpm-test.sh
+      - testing/scripts/hardened-fpm-smoke.sh
+      - .github/workflows/hardened-fpm.yml

@@ -10,10 +10,10 @@ RELEASE_COMPOSER_IMAGE ?= composer:2.8
 KILN_RELEASE_DIR ?= dist
 export KILN_RELEASE_DIR KILN_RELEASE_ARCHIVE
 
-.PHONY: container-catalog-live help install test lint analyse specs architecture check ci manual-m0 release release-check release-container-build release-container release-container-check release-container-verify container-preflight container-build container-up container-manual-up container-test container-logs container-down
+.PHONY: container-hardened-fpm container-catalog-live help install test lint analyse specs architecture check ci manual-m0 release release-check release-container-build release-container release-container-check release-container-verify container-preflight container-build container-up container-manual-up container-test container-logs container-down
 
 help:
-	@printf '%s\n' "Targets: install test lint analyse specs architecture check ci manual-m0 release release-check release-container-build release-container release-container-check container-preflight container-build container-up container-manual-up container-test container-catalog-live container-logs container-down"
+	@printf '%s\n' "Targets: install test lint analyse specs architecture check ci manual-m0 release release-check release-container-build release-container release-container-check container-preflight container-build container-up container-manual-up container-test container-catalog-live container-hardened-fpm container-logs container-down"
 
 install:
 	composer install --no-interaction --prefer-dist
@@ -127,6 +127,10 @@ container-test: container-preflight
 container-catalog-live: container-preflight
 	$(COMPOSE) up --build --wait wordpress
 	$(COMPOSE) exec -T --user www-data -e KILN_LIVE_CATALOG_TEST=1 -e KILN_MCP_PUBLIC_HOST=127.0.0.1:$${KILN_MCP_TEST_PORT:-8080} wordpress sh /opt/kiln/scripts/live-catalog-smoke.sh
+
+# Separate synthetic HTTPS/Nginx/PHP-FPM fixture; cleanup is automatic.
+container-hardened-fpm:
+	sh ./testing/scripts/hardened-fpm-test.sh
 
 container-logs:
 	$(COMPOSE) logs --no-color || true
