@@ -23,9 +23,10 @@ and permission relaxation are excluded from this plan.
 **Production deployment remains blocked** until all M13 offline and security
 acceptance gates pass. The draft supports `KILN_MCP_READ_ONLY` set to boolean
 `true` before Kiln loads: Kiln omits its write and extension abilities and
-uses a fixed MCP read list. CI checks registration in disposable WordPress,
-but the hardened staging profile still needs independent acceptance. This
-does not restrict WordPress or other plugins; read operations may write audit
+uses a fixed MCP read list. CI checks the read-only profile in disposable
+WordPress and a hardened Nginx/PHP-FPM HTTPS fixture, but the actual server and
+operator deployment procedure still need independent acceptance. This does
+not restrict WordPress or other plugins; read operations may write audit
 metadata. Validate any installation method with file modifications disallowed;
 WP-CLI must not be assumed to bypass that setting.
 

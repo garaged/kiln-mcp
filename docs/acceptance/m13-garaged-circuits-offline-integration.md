@@ -141,3 +141,21 @@ through MCP, then seeded its official 1.0 release and updated it to 1.6
 through MCP. It verified result identities, consumed approvals and unchanged
 active theme, without catalog/package transport fixtures. This is a snapshot
 of upstream availability, not production or host acceptance.
+
+
+## Disposable hardened HTTPS regression
+
+[Hardened Nginx/PHP-FPM CI run 47540056308](https://github.com/garaged/kiln-mcp/actions/runs/47540056308)
+passed on `397cd34843eb4190e29274aeccee6eca73075f0b`. The fixture used
+WordPress 7.1.5, PHP-FPM 8.4 and Nginx with an ephemeral test certificate.
+It checked certificate and hostname verification, HTTPS MCP authentication
+and the read-only allow-list, denied approval pages and selected sensitive
+paths, root-owned non-writable code, writable uploads and internal runtime
+network egress. A second disposable phase changed only Kiln's read-only flag
+to register the signed frontend probe hooks; WordPress file modifications and
+code writes remained disabled. The actual FPM worker verified the signed
+frontend probe and rejected a TLS hostname mismatch.
+
+This is hosted Linux container evidence, not acceptance of the operator's
+actual server, certificate/proxy chain, aliases, MariaDB topology or approved
+deployment procedure. No production data was used.
