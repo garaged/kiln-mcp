@@ -5,9 +5,9 @@ Garaged Circuits theme artifact through Kiln M13. It is intentionally local
 only and never uses a production backup, production credentials, or a
 network-accessible test endpoint.
 
-## Status: synthetic integration implemented in draft; runtime acceptance pending
+## Status: synthetic MCP workflow passed; broader gates pending
 
-[Garaged Circuits draft PR #7](https://github.com/garaged/garaged-circuits/pull/7) adds a separate synthetic-only `kiln-smoke` mode, stacked on its draft K3s staging PR #5. It verifies and snapshots three reviewed local ZIP artifacts, installs only the two admitted plugin roots, and starts with Garaged Circuits absent. It keeps the existing restricted Pod, deny-all network policy, canary probes, and localhost-only forwarding. The trusted-backup restore remains unchanged. Check PR #7 CI before manual use; no live Rancher Desktop acceptance is claimed.
+[Garaged Circuits draft PR #7](https://github.com/garaged/garaged-circuits/pull/7) adds a separate synthetic-only `kiln-smoke` mode, stacked on its draft K3s staging PR #5. It verifies and snapshots three reviewed local ZIP artifacts, installs only the two admitted plugin roots, and starts with Garaged Circuits absent. It keeps the existing restricted Pod, deny-all network policy, canary probes, and localhost-only forwarding. The trusted-backup restore remains unchanged. Check PR #7 CI before manual use. A scoped live Rancher Desktop run is recorded below; it does not establish every acceptance gate.
 
 The disposable real-WordPress smoke suite now exercises approved ZIP installation,
 activation, immediate rollback, and failed-frontend recovery. The exact
@@ -74,8 +74,58 @@ configuration, or production data.
 
 ## Reviewed upstream staging dependency (2026-12-04)
 
-The Kubernetes backend is currently on [Garaged Circuits draft PR #5](https://github.com/garaged/garaged-circuits/pull/5), head `252a6bf19cbaeffe57ff6e4b5ad8c5cd2b42ae36`, not on main. Its trusted-restore configuration explicitly sets `DISALLOW_FILE_MODS=true`, denies ingress and egress, installs only the reviewed Git HEAD theme, and clears plugin activation. Do not weaken that mode to exercise Kiln. A separate, synthetic-only integration mode must preserve the restricted Pod, deny-all policy, containment canaries, localhost-only browser forwarding and teardown, while explicitly admitting two independently verified plugin artifacts and enabling narrowly scoped native theme modifications only in the disposable fixture. The configured home URL must be reachable from the Pod for the signed health probe without allowing external egress; a localhost port-forward on the host is not automatically reachable inside the Pod. Record the exact staging branch/commit and tested images. The normal trusted-backup mode must remain unchanged. The separate synthetic mode is implemented in draft PR #7; runtime containment, exact-artifact acceptance, and teardown are still unverified. These are acceptance gates, not evidence of passing integration.
+The Kubernetes backend is currently on [Garaged Circuits draft PR #5](https://github.com/garaged/garaged-circuits/pull/5), head `252a6bf19cbaeffe57ff6e4b5ad8c5cd2b42ae36`, not on main. Its trusted-restore configuration explicitly sets `DISALLOW_FILE_MODS=true`, denies ingress and egress, installs only the reviewed Git HEAD theme, and clears plugin activation. Do not weaken that mode to exercise Kiln. A separate, synthetic-only integration mode must preserve the restricted Pod, deny-all policy, containment canaries, localhost-only browser forwarding and teardown, while explicitly admitting two independently verified plugin artifacts and enabling narrowly scoped native theme modifications only in the disposable fixture. The configured home URL must be reachable from the Pod for the signed health probe without allowing external egress; a localhost port-forward on the host is not automatically reachable inside the Pod. Record the exact staging branch/commit and tested images. The normal trusted-backup mode must remain unchanged. The separate synthetic mode is implemented in draft PR #7. A later scoped runtime record follows; other production and route gates remain separate.
 
 
 ## Synthetic Rancher finding
 At Kiln candidate 214198c and Garaged Circuits staging revision 6da2787, the reviewed archives and containment passed and HTTP MCP authenticated. ZIP installation failed before completion with WordPress reporting missing `request_filesystem_credentials`; the target theme was not present on subsequent inspection. Do not reuse its approval or claim artifact acceptance. A candidate containing the upgrader bootstrap fix must pass CI, be rebuilt and independently reverified, and undergo a fresh synthetic install, activation, rollback, browser review and teardown.
+
+
+## Synthetic Kiln M13 run — operator-reported, 2026-12-05
+
+On macOS ARM64 with Rancher Desktop, context `rancher-desktop`,
+`kubectl v1.37.1` and `Kubernetes v1.36.5+k3s1`, the operator reported:
+
+- Kiln source candidate `43072d27bf3f936aded9cbba7dc4cba0c9fafc27`;
+  its container-built ZIP SHA-256 was
+  `dc665d600ff54a3ec5c9de2bec4f3e3c94bfebaea2ba6f374524cfb7623004fe`.
+  All 75 running plugin files matched that ZIP. The Mac `make container-test`
+  passed.
+- MCP Adapter v0.7.1 ZIP SHA-256
+  `c8bc28f83d3c39beffa2add4f6becc0b1ae54097df433697d1dbe6520a80d769`.
+  Garaged Circuits theme ZIP SHA-256
+  `e3279e29812be413de31c4814ab4da4e8e63158271ace01d1880f06d84111c0e`
+  was obtained from CI run 47364585032. It was a PR artifact, not an
+  attested release tag.
+- Authenticated MCP installed the scanned ZIP, refused a repeated install
+  request, activated the theme with a successful frontend probe, and rolled
+  back to `twentytwentyfive`. The operator visually confirmed the theme and
+  opened a post. A repeated request can be refused for multiple reasons;
+  this observation alone does not establish token replay as the cause.
+- A newly retained ZIP was confirmed present, while four candidate HTTP paths
+  under the private-directory names, uploads, and site root returned 404.
+  This is targeted non-disclosure evidence, not a proof against all aliases.
+- A fresh containment run passed Restricted PodSecurity and default-deny
+  probes, including positive cross-Pod control. The staging namespace and
+  local disposable state were destroyed and their absence was verified.
+
+Runtime image IDs reported before teardown:
+
+| Container | Image ID |
+| --- | --- |
+| CLI | `wordpress@sha256:df224f633697444bbd1d2ca54b357b4f86834f82a74881b3e1acfbcc761025bb` |
+| Database | `mariadb@sha256:d36f18d65a0459510b8b0f643b226a6d299e3206486e2b64ff20754a6d291707` |
+| Ingress | `nginxinc/nginx-unprivileged@sha256:7377697a821c131a924a7105fafbe7414db4e9fcc77a6f08f776f33f141ec3f8` |
+| Web | `wordpress@sha256:c927ea529e092bbfe84eeef2999d24574ae5731691b0d76ac7f6a567d4e4cafb` |
+
+The Rancher Desktop application version and the corrected run's original
+startup log were not supplied. The initial staging checkout was
+`6da2787a697436455bd6ade45f6174fedfab6908`; do not infer an unreported
+checkout SHA for the corrected run. These reported image IDs are evidence,
+not immutable image pins.
+
+The user did not report testing every route, negative condition, live
+WordPress.org installation/update, HTTPS/proxy configuration, actual
+production database topology, or production deployment. CI fixture and
+separate hosted tests provide additional evidence but do not replace those
+gates. No production backup or credentials were used.
