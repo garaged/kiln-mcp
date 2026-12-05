@@ -1,5 +1,18 @@
 # Manual testing
 
+## Milestone 13
+
+Run the standard isolated WordPress contract:
+
+    make container-preflight
+    make container-test
+    make container-down
+
+Expected result: all prior coverage remains green; M13 registers only bounded installed-theme discovery and approval-gated activation, rollback, WordPress.org installation, scanned local-ZIP installation, and native theme-update effects.
+
+For the required local administrator acceptance—including exact one-time approvals, rejected archive cases, all three admitted sources, rollback, subscriber denial, and redaction—follow [M13 Rancher Desktop ARM64 acceptance](acceptance/m13-rancher-desktop-arm64.md).
+
+
 ## Milestone 11
 
 ### Automated real-WordPress contract
@@ -49,7 +62,7 @@ Run:
     make container-test
     make container-down
 
-Expected result: the containerized release gate builds a production-only ZIP in a temporary directory without requiring host Composer or a host zip utility, validates its SHA-256 sidecar, loads the packaged Kiln composition root through its own autoloader, and rejects development-only content. The real-WordPress smoke suite also proves that the non-root WordPress web user can create and remove a probe in `wp-content/uploads`, then renders **Tools → Kiln MCP status** for an administrator and verifies the four allow-listed compatibility rows without a credential, URL, or filesystem-path disclosure.
+Expected result: the containerized release gate builds a production-only ZIP in a temporary directory without requiring host Composer or a host zip utility, validates its SHA-256 sidecar, loads the packaged Kiln composition root through its own autoloader, and rejects development-only content. The sidecar must verify from the host even when the ZIP was built at a different container path. Build a separate candidate with `KILN_RELEASE_DIR` set to a new checkout-relative directory, and use `KILN_RELEASE_ARCHIVE` with `make release-container-verify` to check that exact ZIP without host PHP. The real-WordPress smoke suite also proves that the non-root WordPress web user can create and remove a probe in `wp-content/uploads`, then renders **Tools → Kiln MCP status** for an administrator and verifies the four allow-listed compatibility rows without a credential, URL, or filesystem-path disclosure.
 
 ### Rancher Desktop acceptance
 
@@ -195,3 +208,38 @@ Run the standard automated contract:
     make container-down
 
 Expected result: an authorized user can create one active-user-owned standard page draft and revise that exact draft only with its current opaque modification token. The suite refuses stale tokens, markup, unknown fields, subscriber access, publication, and structural fields such as hierarchy, template, slug, author, metadata, taxonomy, media, and password. It leaves every non-draft page unchanged.
+
+
+## M13 live WordPress.org catalog check
+
+This separate check requires outbound access to the official WordPress.org
+catalog and downloads. It starts a disposable Compose WordPress instance,
+installs and updates an **inactive** fixed official theme through MCP, and seeds
+an older release solely to create an update case. It accepts no production site
+or backup. A missing upstream release or service is an external test failure,
+not evidence that the integration works.
+
+```sh
+export COMPOSE_PROJECT="kiln-live-catalog-$(date +%s)"
+make container-catalog-live
+make container-down
+```
+
+Use `make container-logs` before teardown if the test fails. The target refuses
+a WordPress site without the expected disposable fixture identity. This test
+does not establish production network policy, server permissions, or HTTPS
+deployment behavior.
+
+
+## M13 hardened Nginx/PHP-FPM HTTPS fixture
+
+Run `make container-hardened-fpm` to create a separate disposable stack with
+Nginx, PHP-FPM, a temporary local test CA and internal-only runtime networking.
+The bootstrap downloads the official test dependency; the runtime containers
+have no public network route. The target removes its uniquely named Compose
+project and temporary certificate on completion or failure. It checks TLS
+verification, read-only MCP, worker filesystem permissions, selected Nginx
+denials. A second phase switches only the disposable Kiln read-only flag to
+exercise its signed probe hooks; file modification prohibitions and ownership
+remain unchanged. This fixture does not validate production
+configuration, real certificates, server aliases or database topology.

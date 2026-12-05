@@ -1,0 +1,23 @@
+name: Hardened Nginx PHP-FPM HTTPS
+
+on:
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'testing/**'
+      - 'Makefile'
+      - '.github/workflows/hardened-fpm.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  hardened-fpm:
+    name: Hardened HTTPS MCP integration
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify disposable Nginx PHP-FPM HTTPS profile
+        run: make container-hardened-fpm

@@ -53,13 +53,31 @@ final class SiteStructureRegistrar {
 	 * @return void
 	 */
 	public function register_abilities(): void {
+		$this->register_discovery_abilities();
+		$this->register( AuditReceipt::CREATE_CATEGORY_ABILITY_NAME, __( 'Create category', 'kiln-mcp' ), array( $this, 'create_category' ), array( $this, 'can_create_category' ), self::category_seed_schema(), self::term_record_schema() );
+		$this->register( AuditReceipt::CREATE_TAG_ABILITY_NAME, __( 'Create tag', 'kiln-mcp' ), array( $this, 'create_tag' ), array( $this, 'can_create_tag' ), self::tag_seed_schema(), self::term_record_schema() );
+	}
+
+	/**
+	 * Registers only site-structure discovery abilities.
+	 *
+	 * @return void
+	 */
+	public function register_read_abilities(): void {
+		$this->register_discovery_abilities();
+	}
+
+	/**
+	 * Registers the site-structure discovery subset.
+	 *
+	 * @return void
+	 */
+	private function register_discovery_abilities(): void {
 		$this->register( AuditReceipt::LIST_SUPPORTED_POST_TYPES_ABILITY_NAME, __( 'List supported post types', 'kiln-mcp' ), array( $this, 'list_post_types' ), array( $this, 'can_list_post_types' ), self::empty_input_schema(), self::post_type_output_schema() );
 		$this->register( AuditReceipt::LIST_SUPPORTED_TAXONOMIES_ABILITY_NAME, __( 'List supported taxonomies', 'kiln-mcp' ), array( $this, 'list_taxonomies' ), array( $this, 'can_list_taxonomies' ), self::empty_input_schema(), self::taxonomy_output_schema() );
 		$this->register( AuditReceipt::LIST_NAVIGATION_MENUS_ABILITY_NAME, __( 'List navigation menus', 'kiln-mcp' ), array( $this, 'list_menus' ), array( $this, 'can_list_menus' ), self::empty_input_schema(), self::menu_output_schema() );
 		$this->register( AuditReceipt::LIST_CATEGORIES_ABILITY_NAME, __( 'List categories', 'kiln-mcp' ), array( $this, 'list_categories' ), array( $this, 'can_list_categories' ), self::page_input_schema(), self::term_output_schema() );
 		$this->register( AuditReceipt::LIST_TAGS_ABILITY_NAME, __( 'List tags', 'kiln-mcp' ), array( $this, 'list_tags' ), array( $this, 'can_list_tags' ), self::page_input_schema(), self::term_output_schema() );
-		$this->register( AuditReceipt::CREATE_CATEGORY_ABILITY_NAME, __( 'Create category', 'kiln-mcp' ), array( $this, 'create_category' ), array( $this, 'can_create_category' ), self::category_seed_schema(), self::term_record_schema() );
-		$this->register( AuditReceipt::CREATE_TAG_ABILITY_NAME, __( 'Create tag', 'kiln-mcp' ), array( $this, 'create_tag' ), array( $this, 'can_create_tag' ), self::tag_seed_schema(), self::term_record_schema() );
 	}
 
 	/**

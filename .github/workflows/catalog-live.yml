@@ -1,0 +1,30 @@
+name: Live WordPress.org catalog
+
+on:
+  pull_request:
+    paths:
+      - 'src/Capability/ThemeManagement/**'
+      - 'src/Infrastructure/WordPress/class-theme*.php'
+      - 'testing/**'
+      - 'Makefile'
+      - '.github/workflows/catalog-live.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  live-catalog:
+    name: Live catalog MCP integration
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install and update an inactive official theme in disposable WordPress
+        run: make container-catalog-live
+      - name: Collect container diagnostics on failure
+        if: failure()
+        run: make container-logs
+      - name: Remove disposable test environment
+        if: always()
+        run: make container-down

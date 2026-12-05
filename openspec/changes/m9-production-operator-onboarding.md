@@ -18,3 +18,11 @@ A secure development capability is not operationally useful unless a site operat
 - release assembly uses only local dependencies and never uploads or phones home;
 - production guidance preserves the official adapter transport boundary, HTTPS, least privilege, credential revocation, and no wildcard CORS;
 - no automatic deployment, update, or rollback is introduced.
+
+## Portable container-built release verification
+Write basename-only SHA-256 sidecars, compare the caller's requested archive
+against the recorded digest instead of following a sidecar path, and retain
+verification of legacy sidecars created with a container-only absolute path.
+Allow the container builder to write to a selected checkout-relative output
+directory and verify an exact selected archive inside the container. CI checks
+the host-visible sidecar and refusal of changed or malformed artifacts.
