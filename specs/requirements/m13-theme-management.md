@@ -62,3 +62,15 @@ verify refusal to overwrite an independently changed third theme.
 
 ## Native upgrader in MCP requests (REQ-M13-002, REQ-M13-004)
 ZIP installation, WordPress.org installation, and theme updates shall load the native filesystem and upgrader dependencies in non-admin requests as well as administrator requests. Exceptions during native effects shall produce a redacted failure and local audit receipt; consumed approvals are not restored and the operator must inspect potentially partial effects. Container CI shall exercise scanned ZIP installation and replay through the actual authenticated MCP HTTP endpoint, inject an upgrader exception, verify its audit record and redaction, and require a fresh approval before success. Catalog fixture tests do not by themselves prove catalog effects over HTTP.
+
+## REQ-M13-008 — live official catalog verification
+A separate, explicitly network-enabled disposable WordPress container test shall
+exercise the actual WordPress.org theme metadata and package services for one
+fixed inactive official theme. It shall obtain local administrator approvals,
+install and update the theme through authenticated MCP HTTP, verify approved
+version identities and approval consumption, refuse repeat requests, and leave
+the active theme unchanged. It shall seed an older official release only in the
+disposable fixture for update testing. The test must refuse an unexpected site
+and fail when the live upstream service or historical fixture is unavailable;
+it shall not silently substitute local catalog or package fixtures. Production,
+backups and credentials are never test inputs.

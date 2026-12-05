@@ -469,3 +469,10 @@ requirements:
       - testing/scripts/container-smoke.sh
       - testing/scripts/hardened-profile-setup.sh
       - testing/scripts/hardened-profile-smoke.sh
+
+  - id: REQ-M13-008
+    source: specs/requirements/m13-theme-management.md
+    validation:
+      - testing/scripts/live-catalog-smoke.sh
+      - .github/workflows/catalog-live.yml
+      - docs/manual-testing.md

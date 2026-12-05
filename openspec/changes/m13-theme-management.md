@@ -49,3 +49,13 @@ theme needs operator inspection; do not claim fully automatic crash recovery.
 
 ## Native upgrader HTTP bootstrap
 Load WordPress filesystem and native theme-upgrader dependencies for ZIP and catalog installation and updates, including requests without admin bootstrap. Record native upgrader exceptions as redacted failures; an exception may occur after approval consumption or a partial filesystem effect. Exercise the ZIP path and exception handling through actual authenticated MCP HTTP, not only admin-post or WP-CLI fixtures. Live catalog access remains a separate gate.
+
+
+## Live WordPress.org catalog verification
+An independently isolated CI job opts in to real WordPress.org metadata and
+package downloads, obtains local administrator approvals, and performs install
+and update over authenticated MCP HTTP against a fixed inactive official theme.
+It seeds an older official release only inside the disposable fixture, verifies
+resulting version identities and one-time approval consumption, and cleans up
+the Compose project. No production or backup input is admitted. Upstream
+unavailability is a visible failure, not a fixture fallback.

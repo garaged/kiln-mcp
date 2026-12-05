@@ -21,3 +21,9 @@ Each effect is bound to the action, theme stylesheet, selected artifact/version 
 
 
 Theme installation and update use the same WordPress upgrader whether invoked from admin or MCP. A failed native effect may have consumed its approval and may have changed local files; report a redacted failure and require inspection rather than silently retrying.
+
+
+Live catalog verification runs only in an explicitly network-enabled,
+disposable WordPress fixture. The tested upstream theme remains inactive;
+production and real backups are not inputs. An unavailable catalog is reported
+as an unavailable integration gate rather than replaced with a mock.

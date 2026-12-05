@@ -208,3 +208,24 @@ Run the standard automated contract:
     make container-down
 
 Expected result: an authorized user can create one active-user-owned standard page draft and revise that exact draft only with its current opaque modification token. The suite refuses stale tokens, markup, unknown fields, subscriber access, publication, and structural fields such as hierarchy, template, slug, author, metadata, taxonomy, media, and password. It leaves every non-draft page unchanged.
+
+
+## M13 live WordPress.org catalog check
+
+This separate check requires outbound access to the official WordPress.org
+catalog and downloads. It starts a disposable Compose WordPress instance,
+installs and updates an **inactive** fixed official theme through MCP, and seeds
+an older release solely to create an update case. It accepts no production site
+or backup. A missing upstream release or service is an external test failure,
+not evidence that the integration works.
+
+```sh
+export COMPOSE_PROJECT="kiln-live-catalog-$(date +%s)"
+make container-catalog-live
+make container-down
+```
+
+Use `make container-logs` before teardown if the test fails. The target refuses
+a WordPress site without the expected disposable fixture identity. This test
+does not establish production network policy, server permissions, or HTTPS
+deployment behavior.
