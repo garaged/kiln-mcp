@@ -2,20 +2,8 @@
 set -eu
 
 archive=${1:?Usage: check-release-archive.sh path/to/kiln-mcp.zip}
-checksum="$archive.sha256"
-
-if [ ! -f "$archive" ] || [ ! -f "$checksum" ]; then
-	echo "Release archive and SHA-256 sidecar are required." >&2
-	exit 1
-fi
-
-if command -v sha256sum >/dev/null 2>&1; then
-	sha256sum -c "$checksum"
-else
-	expected=$(awk '{print $1}' "$checksum")
-	actual=$(shasum -a 256 "$archive" | awk '{print $1}')
-	test "$expected" = "$actual"
-fi
+script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+sh "$script_dir/check-release-checksum.sh" "$archive"
 
 entries=$(unzip -Z1 "$archive")
 for required in kiln-mcp/kiln-mcp.php kiln-mcp/LICENSE kiln-mcp/readme.txt kiln-mcp/vendor/autoload.php; do

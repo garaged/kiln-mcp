@@ -1,0 +1,376 @@
+#!/bin/sh
+set -eu
+
+# All credentials and archives below are disposable fixtures in the isolated stack.
+host="${KILN_MCP_PUBLIC_HOST:-127.0.0.1:8080}"
+port="${host##*:}"
+base="http://127.0.0.1:$port"
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+
+php -r '
+if (!class_exists("ZipArchive")) { fwrite(STDERR, "ZIP support is required.\n"); exit(1); }
+$zip = new ZipArchive();
+if (true !== $zip->open($argv[1], ZipArchive::CREATE | ZipArchive::OVERWRITE)) { exit(1); }
+$zip->addFromString("kiln-upload-fixture/style.css", "/* Theme Name: Kiln Upload Fixture */");
+$zip->addFromString("kiln-upload-fixture/index.php", "<?php // fixture");
+$zip->close();
+' "$work/theme.zip"
+
+curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -c "$work/cookies" "$base/wp-login.php" -o "$work/login-page"
+curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -c "$work/cookies" -b "$work/cookies" \
+  -d 'log=kiln-admin&pwd=kiln_test_admin_password&wp-submit=Log+In&testcookie=1' \
+  "$base/wp-login.php" -o "$work/login"
+curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -b "$work/cookies" \
+  "$base/wp-admin/tools.php?page=kiln-mcp-theme-approvals" -o "$work/page"
+nonce="$(php -r '$s=file_get_contents($argv[1]); if (preg_match("/name=\"_wpnonce\" value=\"([^\"]+)\"/", $s, $m)) echo $m[1];' "$work/page")"
+if [ -z "$nonce" ]; then
+  echo "M13 upload test could not find an authenticated approval form." >&2
+  exit 1
+fi
+
+curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -b "$work/cookies" \
+  -F "_wpnonce=$nonce" -F 'kiln_mcp_retain_theme_archive=1' \
+  -F "kiln_mcp_theme_archive=@$work/theme.zip;type=application/zip" \
+  "$base/wp-admin/tools.php?page=kiln-mcp-theme-approvals" -o "$work/result"
+
+if ! grep -q 'Scanned ZIP retained' "$work/result"; then
+  echo "M13 multipart ZIP intake did not retain the expected fixture." >&2
+  exit 1
+fi
+digest="$(sha256sum "$work/theme.zip" | cut -d ' ' -f 1)"
+if ! grep -q "$digest" "$work/result"; then
+  echo "M13 multipart ZIP digest did not match the uploaded bytes." >&2
+  exit 1
+fi
+
+# Issue approval locally, then invoke the real install ability inside WordPress.
+artifact="$(php -r '$s=file_get_contents($argv[1]); if (preg_match("/Artifact ID: ([a-f0-9]{32})/", $s, $m)) echo $m[1];' "$work/result")"
+if [ -z "$artifact" ]; then
+  echo "M13 did not return an artifact identifier." >&2
+  exit 1
+fi
+# The actual container HTTP mapping must not serve the private package.
+for candidate in "/opt/kiln-private/$artifact.zip" "/wp-content/uploads/$artifact.zip" "/$artifact.zip"; do
+  url="$base$candidate"
+  redirects=0
+  while :; do
+    status="$(curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -D "$work/private-headers" -o "$work/private-http" -w '%{http_code}' "$url")"
+    if [ "$(sha256sum "$work/private-http" | cut -d ' ' -f 1)" = "$digest" ]; then
+      echo "M13 private archive was served over HTTP." >&2
+      exit 1
+    fi
+    case "$status" in
+      403|404) break ;;
+      200)
+        # WordPress can rewrite unknown paths to its HTML frontend with a 200.
+        # Accept only HTML that contains neither the archive nor a ZIP header.
+        if ! grep -qi '^content-type:[[:space:]]*text/html' "$work/private-headers" \
+          || ! php -r '$s=file_get_contents($argv[1]); exit(is_string($s) && false === strpos($s, "PK\\x03\\x04") ? 0 : 1);' "$work/private-http"; then
+          echo "M13 private artifact path returned unexpected non-HTML or ZIP content." >&2
+          exit 1
+        fi
+        break
+        ;;
+      301|302|303|307|308)
+        redirects=$((redirects + 1))
+        [ "$redirects" -le 3 ] || { echo "M13 private artifact redirect limit exceeded." >&2; exit 1; }
+        location="$(awk 'tolower($1) == "location:" {sub(/^[^:]*:[[:space:]]*/, ""); sub(/\r$/, ""); print}' "$work/private-headers")"
+        case "$location" in
+          "$base/"*) url="$location" ;;
+          //*) echo "M13 unexpected artifact redirect origin." >&2; exit 1 ;;
+          /*) url="$base$location" ;;
+          *) echo "M13 unexpected artifact redirect origin." >&2; exit 1 ;;
+        esac
+        ;;
+      *) echo "M13 private artifact HTTP path was not refused (status $status)." >&2; exit 1 ;;
+    esac
+  done
+done
+# The same local lock must refuse competing readers/writers and release on exceptions.
+curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -b "$work/cookies" \
+  --data-urlencode 'action=kiln_test_artifact_lock' --data-urlencode "_wpnonce=$nonce" \
+  "$base/wp-admin/admin-post.php" -o "$work/lock"
+if ! grep -q 'ARTIFACT_LOCK_PASSED' "$work/lock"; then
+  echo "M13 artifact contention or recovery failed." >&2
+  exit 1
+fi
+# A same-digest symlink or broadly readable package must not be eligible.
+curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -b "$work/cookies" \
+  --data-urlencode 'action=kiln_test_artifact_privacy' --data-urlencode "_wpnonce=$nonce" \
+  --data-urlencode "artifact=$artifact" --data-urlencode "identity=$digest" \
+  "$base/wp-admin/admin-post.php" -o "$work/privacy"
+if ! grep -q 'ARTIFACT_PRIVACY_PASSED' "$work/privacy"; then
+  echo "M13 private artifact mode or symlink refusal failed." >&2
+  exit 1
+fi
+curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -b "$work/cookies" \
+  --data-urlencode "_wpnonce=$nonce" --data-urlencode 'kiln_mcp_issue_theme_install_approval=1' \
+  --data-urlencode 'kiln_mcp_install_stylesheet=kiln-upload-fixture' \
+  --data-urlencode "kiln_mcp_artifact_id=$artifact" --data-urlencode "kiln_mcp_artifact_digest=$digest" \
+  "$base/wp-admin/tools.php?page=kiln-mcp-theme-approvals" -o "$work/approval"
+token="$(php -r '$s=file_get_contents($argv[1]); if (preg_match("/One-time approval token \\(copy now\\): ([a-f0-9]{64})/", $s, $m)) echo $m[1];' "$work/approval")"
+if [ -z "$token" ]; then
+  echo "M13 could not issue an install approval for the uploaded fixture." >&2
+  exit 1
+fi
+# Exercise the real MCP HTTP transport. The admin-post bridge preloads WordPress
+# admin files and cannot detect missing dependencies in REST/MCP requests.
+http_password="$(wp user application-password create kiln-admin "M13 HTTP ZIP install" --porcelain --allow-root --path=/var/www/html | tr -d ' ')"
+active_theme="$(wp option get stylesheet --allow-root --path=/var/www/html)"
+if [ -z "$http_password" ] || [ -z "$active_theme" ]; then
+  echo "M13 MCP HTTP test could not prepare its administrator." >&2
+  exit 1
+fi
+run_mcp_zip_test() {
+if ! KILN_HTTP_PASSWORD="$http_password" KILN_HTTP_ACTIVE="$active_theme" \
+  KILN_HTTP_ARTIFACT="$artifact" KILN_HTTP_DIGEST="$digest" KILN_HTTP_TOKEN="$token" \
+  KILN_HTTP_INJECT_FAILURE="${KILN_HTTP_INJECT_FAILURE:-0}" php <<'PHP'
+<?php
+declare(strict_types=1);
+
+function m13_http_request(array $payload, string $auth, ?string $session = null): array {
+    $host = getenv('KILN_MCP_PUBLIC_HOST') ?: '127.0.0.1:8080';
+    $headers = array(
+        'Host: ' . $host,
+        'Content-Type: application/json',
+        'Accept: application/json, text/event-stream',
+        'Authorization: ' . $auth,
+    );
+    if (null !== $session) {
+        $headers[] = 'Mcp-Session-Id: ' . $session;
+        $headers[] = 'Mcp-Protocol-Version: 2025-11-25';
+    }
+    $context = stream_context_create(array('http' => array(
+        'method' => 'POST',
+        'header' => implode("\r\n", $headers),
+        'content' => json_encode($payload, JSON_THROW_ON_ERROR),
+        'ignore_errors' => true,
+        'timeout' => 30,
+    )));
+    $body = file_get_contents('http://wordpress/?rest_route=/kiln-mcp/mcp', false, $context);
+    $response_headers = $http_response_header ?? array();
+    if (!is_string($body) || !str_starts_with($response_headers[0] ?? '', 'HTTP/1.1 2')) {
+        throw new RuntimeException('M13 MCP HTTP request failed.');
+    }
+    return array($body, $response_headers);
+}
+
+try {
+    $auth = 'Basic ' . base64_encode('kiln-admin:' . getenv('KILN_HTTP_PASSWORD'));
+    list($body, $headers) = m13_http_request(array(
+        'jsonrpc' => '2.0', 'id' => 1, 'method' => 'initialize',
+        'params' => array(
+            'protocolVersion' => '2025-11-25',
+            'capabilities' => new stdClass(),
+            'clientInfo' => array('name' => 'm13-zip-http', 'version' => '1'),
+        ),
+    ), $auth);
+    $init = json_decode($body, true, 512, JSON_THROW_ON_ERROR);
+    $session = null;
+    foreach ($headers as $header) {
+        if (str_starts_with(strtolower($header), 'mcp-session-id:')) {
+            $session = trim(substr($header, strlen('mcp-session-id:')));
+        }
+    }
+    if (!is_string($session) || '' === $session || 1 !== ($init['id'] ?? null) || !isset($init['result'])) {
+        throw new RuntimeException('M13 MCP initialization failed.');
+    }
+    m13_http_request(array(
+        'jsonrpc' => '2.0', 'method' => 'notifications/initialized', 'params' => new stdClass(),
+    ), $auth, $session);
+    $arguments = array(
+        'target' => 'kiln-upload-fixture',
+        'identity' => getenv('KILN_HTTP_DIGEST'),
+        'expected_active_stylesheet' => getenv('KILN_HTTP_ACTIVE'),
+        'approval_token' => getenv('KILN_HTTP_TOKEN'),
+        'artifact_id' => getenv('KILN_HTTP_ARTIFACT'),
+    );
+    $injected_failure = '1' === getenv('KILN_HTTP_INJECT_FAILURE');
+    foreach ($injected_failure ? array(2) : array(2, 3) as $id) {
+        list($body) = m13_http_request(array(
+            'jsonrpc' => '2.0', 'id' => $id, 'method' => 'tools/call',
+            'params' => array('name' => 'kiln-install-uploaded-theme', 'arguments' => $arguments),
+        ), $auth, $session);
+        $response = json_decode($body, true, 512, JSON_THROW_ON_ERROR);
+        $result = $response['result'] ?? array();
+        if ($id !== ($response['id'] ?? null) || !is_array($result)) {
+            throw new RuntimeException('M13 MCP install returned an invalid response.');
+        }
+        if ($injected_failure) {
+            if (true !== ($result['isError'] ?? false)
+                || str_contains(json_encode($result, JSON_THROW_ON_ERROR), 'sensitive-upgrader-fixture')) {
+                throw new RuntimeException('M13 upgrader exception was not safely refused.');
+            }
+            continue;
+        }
+        if (2 === $id && (
+            true === ($result['isError'] ?? false)
+            || 'kiln-upload-fixture' !== ($result['structuredContent']['stylesheet'] ?? null)
+            || getenv('KILN_HTTP_DIGEST') !== ($result['structuredContent']['identity'] ?? null)
+        )) {
+            throw new RuntimeException('M13 MCP HTTP ZIP install failed.');
+        }
+        if (3 === $id && true !== ($result['isError'] ?? false)) {
+            throw new RuntimeException('M13 MCP HTTP install replay was not refused.');
+        }
+    }
+} catch (Throwable $error) {
+    fwrite(STDERR, $error->getMessage() . PHP_EOL);
+    exit(1);
+}
+PHP
+then
+  echo "M13 authenticated MCP HTTP ZIP installation failed." >&2
+  exit 1
+fi
+}
+# First prove native upgrader exceptions remain redacted and produce an audit.
+wp option update kiln_m13_fixture_throw_upgrader 1 --allow-root --path=/var/www/html >/dev/null
+KILN_HTTP_INJECT_FAILURE=1 run_mcp_zip_test
+wp option delete kiln_m13_fixture_throw_upgrader --allow-root --path=/var/www/html >/dev/null
+wp eval --allow-root --path=/var/www/html '
+$receipts = get_option("kiln_mcp_audit_receipts", array());
+$receipt = is_array($receipts) ? end($receipts) : false;
+if (!is_array($receipt) || "kiln/install-uploaded-theme" !== ($receipt["ability"] ?? null)
+    || "denied" !== ($receipt["outcome"] ?? null) || "upgrader_exception" !== ($receipt["caller_capability_class"] ?? null)) {
+    throw new RuntimeException("M13 did not record a redacted upgrader exception.");
+}
+'
+# The failed attempt consumed its approval. Issue a new one for the same scanned ZIP.
+curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -b "$work/cookies" \
+  --data-urlencode "_wpnonce=$nonce" --data-urlencode 'kiln_mcp_issue_theme_install_approval=1' \
+  --data-urlencode 'kiln_mcp_install_stylesheet=kiln-upload-fixture' \
+  --data-urlencode "kiln_mcp_artifact_id=$artifact" --data-urlencode "kiln_mcp_artifact_digest=$digest" \
+  "$base/wp-admin/tools.php?page=kiln-mcp-theme-approvals" -o "$work/approval-retry"
+token="$(php -r '$s=file_get_contents($argv[1]); if (preg_match("/One-time approval token \\(copy now\\): ([a-f0-9]{64})/", $s, $m)) echo $m[1];' "$work/approval-retry")"
+if [ -z "$token" ]; then
+  echo "M13 could not reissue approval after the failed effect." >&2
+  exit 1
+fi
+KILN_HTTP_INJECT_FAILURE=0 run_mcp_zip_test
+# Also verify the approval itself was consumed; state-based replay refusal alone
+# would not distinguish an unconsumed approval from an already installed theme.
+KILN_HTTP_TOKEN="$token" KILN_HTTP_DIGEST="$digest" KILN_HTTP_ACTIVE="$active_theme" \
+  wp eval --allow-root --path=/var/www/html '
+$store = new \KilnMcp\Infrastructure\WordPress\ThemeApprovalStore();
+if ($store->consume(
+    \KilnMcp\Capability\ThemeManagement\ThemeAction::INSTALL_UPLOADED_ZIP,
+    "kiln-upload-fixture",
+    getenv("KILN_HTTP_DIGEST"),
+    getenv("KILN_HTTP_ACTIVE"),
+    getenv("KILN_HTTP_TOKEN")
+)) {
+    throw new RuntimeException("M13 MCP HTTP install did not consume its approval.");
+}
+'
+
+unset http_password token
+
+# Expire the retained fixture, then prove the next valid upload prunes its bytes.
+curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -b "$work/cookies" \
+  --data-urlencode 'action=kiln_test_expire_artifact' --data-urlencode "_wpnonce=$nonce" \
+  --data-urlencode "artifact=$artifact" "$base/wp-admin/admin-post.php" -o "$work/expire"
+if ! grep -q 'ARTIFACT_EXPIRED' "$work/expire"; then
+  echo "M13 could not expire the stored fixture." >&2
+  exit 1
+fi
+# An undeletable expired path must prevent new retention, not lose metadata.
+for phase in block restore; do
+  curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -b "$work/cookies" \
+    --data-urlencode 'action=kiln_test_artifact_recovery' --data-urlencode "_wpnonce=$nonce" \
+    --data-urlencode "artifact=$artifact" --data-urlencode "phase=$phase" \
+    "$base/wp-admin/admin-post.php" -o "$work/$phase"
+  if [ "$phase" = block ]; then
+    grep -q 'CLEANUP_BLOCKED' "$work/$phase"
+    curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -b "$work/cookies" \
+      -F "_wpnonce=$nonce" -F 'kiln_mcp_retain_theme_archive=1' \
+      -F "kiln_mcp_theme_archive=@$work/theme.zip;type=application/zip" \
+      "$base/wp-admin/tools.php?page=kiln-mcp-theme-approvals" -o "$work/blocked-upload"
+    if ! grep -q 'refused by Kiln safety checks' "$work/blocked-upload" || grep -q 'Scanned ZIP retained' "$work/blocked-upload"; then
+      echo "M13 accepted retention after failed cleanup." >&2
+      exit 1
+    fi
+  else
+    grep -q 'CLEANUP_RESTORED' "$work/$phase"
+  fi
+done
+curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -b "$work/cookies" \
+  -F "_wpnonce=$nonce" -F 'kiln_mcp_retain_theme_archive=1' \
+  -F "kiln_mcp_theme_archive=@$work/theme.zip;type=application/zip" \
+  "$base/wp-admin/tools.php?page=kiln-mcp-theme-approvals" -o "$work/reupload"
+if ! grep -q 'Scanned ZIP retained' "$work/reupload"; then
+  echo "M13 could not retain a new ZIP during cleanup." >&2
+  exit 1
+fi
+curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -b "$work/cookies" \
+  --data-urlencode 'action=kiln_test_expire_artifact' --data-urlencode "_wpnonce=$nonce" \
+  --data-urlencode "artifact=$artifact" --data-urlencode 'check_removed=1' \
+  "$base/wp-admin/admin-post.php" -o "$work/removed"
+if ! grep -q 'ARTIFACT_REMOVED' "$work/removed"; then
+  echo "M13 did not remove the expired artifact bytes." >&2
+  exit 1
+fi
+
+# An interrupted write is removed, without removing unrelated files.
+curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -b "$work/cookies" \
+  --data-urlencode 'action=kiln_test_artifact_recovery' --data-urlencode "_wpnonce=$nonce" \
+  --data-urlencode "artifact=$artifact" --data-urlencode 'phase=check' \
+  "$base/wp-admin/admin-post.php" -o "$work/recovery"
+grep -q 'ORPHAN_REMOVED' "$work/recovery"
+
+# One retained artifact plus ten uploads must evict the original and keep ten files.
+oldest="$(php -r '$s=file_get_contents($argv[1]); if (preg_match("/Artifact ID: ([a-f0-9]{32})/", $s, $m)) echo $m[1];' "$work/reupload")"
+test -n "$oldest"
+i=0
+while [ "$i" -lt 10 ]; do
+  curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -b "$work/cookies" \
+    -F "_wpnonce=$nonce" -F 'kiln_mcp_retain_theme_archive=1' \
+    -F "kiln_mcp_theme_archive=@$work/theme.zip;type=application/zip" \
+    "$base/wp-admin/tools.php?page=kiln-mcp-theme-approvals" -o "$work/capacity-upload"
+  grep -q 'Scanned ZIP retained' "$work/capacity-upload"
+  i=$((i + 1))
+done
+curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -b "$work/cookies" \
+  --data-urlencode 'action=kiln_test_artifact_recovery' --data-urlencode "_wpnonce=$nonce" \
+  --data-urlencode "artifact=$oldest" --data-urlencode 'phase=capacity' \
+  "$base/wp-admin/admin-post.php" -o "$work/capacity"
+grep -q 'CAPACITY_PASSED' "$work/capacity"
+
+# The same authenticated endpoint must reject executable patterns and invalid nonces.
+php -r '
+$zip = new ZipArchive();
+if (true !== $zip->open($argv[1], ZipArchive::CREATE | ZipArchive::OVERWRITE)) { exit(1); }
+$zip->addFromString("kiln-bad/style.css", "/* Theme Name: Rejected Fixture */");
+$zip->addFromString("kiln-bad/functions.php", "<?php eval( " . chr(36) . "payload );");
+$zip->close();
+' "$work/rejected.zip"
+curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -b "$work/cookies" \
+  -F "_wpnonce=$nonce" -F 'kiln_mcp_retain_theme_archive=1' \
+  -F "kiln_mcp_theme_archive=@$work/rejected.zip;type=application/zip" \
+  "$base/wp-admin/tools.php?page=kiln-mcp-theme-approvals" -o "$work/rejected"
+if ! grep -q 'refused by Kiln safety checks' "$work/rejected" || grep -q 'Scanned ZIP retained' "$work/rejected"; then
+  echo "M13 accepted the rejected PHP fixture." >&2
+  exit 1
+fi
+
+curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -b "$work/cookies" \
+  -F '_wpnonce=invalid' -F 'kiln_mcp_retain_theme_archive=1' \
+  -F "kiln_mcp_theme_archive=@$work/theme.zip;type=application/zip" \
+  "$base/wp-admin/tools.php?page=kiln-mcp-theme-approvals" -o "$work/bad-nonce"
+if grep -q 'Scanned ZIP retained' "$work/bad-nonce"; then
+  echo "M13 accepted a ZIP with an invalid nonce." >&2
+  exit 1
+fi
+
+# Native WordPress.org install and update with local deterministic catalog fixtures.
+curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -b "$work/cookies" \
+  --data-urlencode 'action=kiln_test_catalog' --data-urlencode "_wpnonce=$nonce" \
+  "$base/wp-admin/admin-post.php" -o "$work/catalog"
+if ! grep -q 'CATALOG_EFFECTS_PASSED' "$work/catalog"; then
+  echo "M13 native catalog installation or update failed." >&2
+  grep -o 'CATALOG_[A-Z_]*' "$work/catalog" | head -n 1 >&2 || true
+  exit 1
+fi
+
+echo "M13 multipart upload and catalog checks passed."

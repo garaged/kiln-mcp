@@ -1,5 +1,18 @@
 # Manual testing
 
+## Milestone 13
+
+Run the standard isolated WordPress contract:
+
+    make container-preflight
+    make container-test
+    make container-down
+
+Expected result: all prior coverage remains green; M13 registers only bounded installed-theme discovery and approval-gated activation, rollback, WordPress.org installation, scanned local-ZIP installation, and native theme-update effects.
+
+For the required local administrator acceptance—including exact one-time approvals, rejected archive cases, all three admitted sources, rollback, subscriber denial, and redaction—follow [M13 Rancher Desktop ARM64 acceptance](acceptance/m13-rancher-desktop-arm64.md).
+
+
 ## Milestone 11
 
 ### Automated real-WordPress contract
@@ -49,7 +62,7 @@ Run:
     make container-test
     make container-down
 
-Expected result: the containerized release gate builds a production-only ZIP in a temporary directory without requiring host Composer or a host zip utility, validates its SHA-256 sidecar, loads the packaged Kiln composition root through its own autoloader, and rejects development-only content. The real-WordPress smoke suite also proves that the non-root WordPress web user can create and remove a probe in `wp-content/uploads`, then renders **Tools → Kiln MCP status** for an administrator and verifies the four allow-listed compatibility rows without a credential, URL, or filesystem-path disclosure.
+Expected result: the containerized release gate builds a production-only ZIP in a temporary directory without requiring host Composer or a host zip utility, validates its SHA-256 sidecar, loads the packaged Kiln composition root through its own autoloader, and rejects development-only content. The sidecar must verify from the host even when the ZIP was built at a different container path. Build a separate candidate with `KILN_RELEASE_DIR` set to a new checkout-relative directory, and use `KILN_RELEASE_ARCHIVE` with `make release-container-verify` to check that exact ZIP without host PHP. The real-WordPress smoke suite also proves that the non-root WordPress web user can create and remove a probe in `wp-content/uploads`, then renders **Tools → Kiln MCP status** for an administrator and verifies the four allow-listed compatibility rows without a credential, URL, or filesystem-path disclosure.
 
 ### Rancher Desktop acceptance
 
