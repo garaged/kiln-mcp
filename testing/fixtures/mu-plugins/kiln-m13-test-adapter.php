@@ -305,6 +305,21 @@ add_action( 'admin_post_kiln_test_native_zip_recovery', static function () {
 				&& $index === file_get_contents( $target . '/index.php' )
 				&& $active === wp_get_theme()->get_stylesheet()
 				? 'NATIVE_ZIP_RECOVERY_PASSED' : 'NATIVE_ZIP_RESTORE_FAILED';
+
+			// Core may return true when the requested backup is missing. Prove
+			// that this return value alone does not restore the original bytes.
+			if ( 'NATIVE_ZIP_RECOVERY_PASSED' === $status ) {
+				if ( false === file_put_contents( $target . '/style.css', $new_style ) ) {
+					throw new RuntimeException();
+				}
+				$missing_restore = $upgrader->restore_temp_backup(
+					array( array( 'slug' => $slug, 'src' => $root, 'dir' => 'themes' ) )
+				);
+				if ( true !== $missing_restore || file_exists( $backup )
+					|| $new_style !== file_get_contents( $target . '/style.css' ) ) {
+					$status = 'NATIVE_ZIP_MISSING_BACKUP_CHARACTERIZATION_FAILED';
+				}
+			}
 		}
 	} catch ( Throwable $error ) {
 		error_log( 'Disposable native ZIP fixture exception: ' . $error->getMessage() );
