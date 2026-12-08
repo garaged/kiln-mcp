@@ -1024,9 +1024,13 @@ foreach ($cases as $action => $ability_name) {
             throw new RuntimeException("M13 role-denial user missing.");
         }
         wp_set_current_user((int) $user->ID);
+        $permission = $ability->check_permissions($input);
+        if (!is_wp_error($permission) || "kiln_theme_denied" !== $permission->get_error_code()) {
+            throw new RuntimeException("M13 theme permission callback did not deny the unprivileged role.");
+        }
         $result = $ability->execute($input);
-        if (!is_wp_error($result) || "kiln_theme_denied" !== $result->get_error_code()) {
-            throw new RuntimeException("M13 theme effect did not deny the unprivileged role.");
+        if (!is_wp_error($result) || "ability_invalid_permissions" !== $result->get_error_code()) {
+            throw new RuntimeException("M13 ability did not deny the unprivileged role.");
         }
     }
     wp_set_current_user($admin_id);
