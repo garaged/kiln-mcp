@@ -217,23 +217,35 @@ final class ThemeApprovalPage {
 		check_admin_referer( self::NONCE_ACTION );
 		$raw = filter_input( INPUT_POST, 'kiln_mcp_fingerprint_stylesheet', FILTER_UNSAFE_RAW );
 		if ( ! is_string( $raw ) || 1 !== preg_match( '/\\A[a-z0-9][a-z0-9_-]{0,99}\\z/D', $raw ) ) {
-			return array( 'type' => 'error', 'message' => __( 'That installed theme cannot be inspected.', 'kiln-mcp' ) );
+			return array(
+				'type'    => 'error',
+				'message' => __( 'That installed theme cannot be inspected.', 'kiln-mcp' ),
+			);
 		}
 		$theme = wp_get_theme( $raw );
 		$root  = get_theme_root( $raw );
 		if ( ! $theme->exists() || is_link( $root ) ) {
-			return array( 'type' => 'error', 'message' => __( 'That installed theme cannot be inspected.', 'kiln-mcp' ) );
+			return array(
+				'type'    => 'error',
+				'message' => __( 'That installed theme cannot be inspected.', 'kiln-mcp' ),
+			);
 		}
 		$root_path = realpath( $root );
 		$directory = $theme->get_stylesheet_directory();
 		$resolved  = realpath( $directory );
 		if ( false === $root_path || false === $resolved || is_link( $directory )
-			|| $resolved !== rtrim( $root_path, '/' ) . '/' . $raw ) {
-			return array( 'type' => 'error', 'message' => __( 'That installed theme cannot be inspected.', 'kiln-mcp' ) );
+			|| rtrim( $root_path, '/' ) . '/' . $raw !== $resolved ) {
+			return array(
+				'type'    => 'error',
+				'message' => __( 'That installed theme cannot be inspected.', 'kiln-mcp' ),
+			);
 		}
 		$identity = InstalledThemeFingerprint::calculate( $directory );
 		if ( null === $identity ) {
-			return array( 'type' => 'error', 'message' => __( 'That installed theme cannot be inspected.', 'kiln-mcp' ) );
+			return array(
+				'type'    => 'error',
+				'message' => __( 'That installed theme cannot be inspected.', 'kiln-mcp' ),
+			);
 		}
 		return array(
 			'type'    => 'success',

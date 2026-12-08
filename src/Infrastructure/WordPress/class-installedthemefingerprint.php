@@ -37,9 +37,10 @@ final class InstalledThemeFingerprint {
 
 		$entries = array();
 		$total   = 0;
+		// phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_set_error_handler -- Convert filesystem warnings to a redacted failure during this scoped scan.
 		set_error_handler(
-			static function ( int $severity, string $message ): never {
-				throw new \ErrorException( $message, 0, $severity );
+			static function (): never {
+				throw new \RuntimeException( 'Theme inspection failed.' );
 			}
 		);
 		try {
