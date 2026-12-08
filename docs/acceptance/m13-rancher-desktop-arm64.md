@@ -113,3 +113,25 @@ release ZIP passed archive inspection and checksum verification; its SHA-256
 is `bbd9fd2f499b386aa2afe3caf64c140ad2f88ff9145d376c3aa6630f92b40da4`.
 The separate K3s test compared all 75 running plugin files against that ZIP.
 This does not certify other builds, production, or every manual case below.
+
+## Additional automated negative coverage
+
+[Quality CI run 48127509644](https://github.com/garaged/kiln-mcp/actions/runs/48127509644)
+passed on `9ce683f9ce28d34f4cee956ad738adace7462ac4`. In disposable
+WordPress, the subscriber and author roles were denied all five registered
+theme-effect abilities with structurally valid requests and matching local
+approvals. The suite confirmed the approvals remained unused and that the
+installed and active themes did not change. Subscriber MCP initialization
+was independently refused; the author role could initialize MCP. The role
+tests invoke the WordPress ability layer and do not claim individual HTTP
+execution of each effect.
+
+The same container suite submitted ZIPs containing traversal, a Unix symlink,
+an oversized member, high compression, an executable script, and obfuscated
+PHP to the actual admin upload form. Every fixture was refused without
+retention or revealing its member names or PHP match. Unit tests also cover
+the ZIP entry-count limit. These are automated fixture checks, not a claim
+that every item in the local administrator checklist was manually performed.
+[Live catalog CI run 48127509197](https://github.com/garaged/kiln-mcp/actions/runs/48127509197)
+passed real inactive WordPress.org installation and update over authenticated
+MCP with separate local approvals in its network-enabled disposable fixture.
