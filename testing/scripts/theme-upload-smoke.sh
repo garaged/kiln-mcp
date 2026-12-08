@@ -390,6 +390,52 @@ if ! grep -q 'refused by Kiln safety checks' "$work/rejected" || grep -q 'Scanne
   exit 1
 fi
 
+# Exercise structural and obfuscated-PHP refusals through the actual form.
+# Fixtures are generated locally and never extracted by this test.
+for scenario in traversal symlink oversized expansion executable obfuscated; do
+  php -r '
+$zip = new ZipArchive();
+if (true !== $zip->open($argv[1], ZipArchive::CREATE | ZipArchive::OVERWRITE)) { exit(1); }
+if (!$zip->addFromString("kiln-rejected/style.css", "/* Theme Name: Rejected */")) { exit(1); }
+switch ($argv[2]) {
+    case "traversal":
+        $ok = $zip->addFromString("../escape.php", "<?php echo 1;");
+        break;
+    case "symlink":
+        $ok = $zip->addFromString("kiln-rejected/link.php", "target.php")
+            && $zip->setExternalAttributesName("kiln-rejected/link.php", ZipArchive::OPSYS_UNIX, 0120777 << 16);
+        break;
+    case "oversized":
+        $ok = $zip->addFromString("kiln-rejected/large.txt", str_repeat("x", 2097153));
+        break;
+    case "expansion":
+        $ok = $zip->addFromString("kiln-rejected/repeated.txt", str_repeat("x", 65536));
+        break;
+    case "executable":
+        $ok = $zip->addFromString("kiln-rejected/run.sh", "#!/bin/sh");
+        break;
+    case "obfuscated":
+        $ok = $zip->addFromString("kiln-rejected/functions.php", "<?php base64_decode( " . chr(36) . "payload );");
+        break;
+    default:
+        exit(1);
+}
+if (!$ok || !$zip->close()) { exit(1); }
+' "$work/rejected-$scenario.zip" "$scenario"
+  curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -b "$work/cookies" \
+    -F "_wpnonce=$nonce" -F 'kiln_mcp_retain_theme_archive=1' \
+    -F "kiln_mcp_theme_archive=@$work/rejected-$scenario.zip;type=application/zip" \
+    "$base/wp-admin/tools.php?page=kiln-mcp-theme-approvals" -o "$work/rejected-$scenario"
+  if ! grep -q 'refused by Kiln safety checks' "$work/rejected-$scenario" \
+    || grep -q 'Scanned ZIP retained' "$work/rejected-$scenario" \
+    || grep -Fq 'kiln-rejected/' "$work/rejected-$scenario" \
+    || grep -Fq 'base64_decode' "$work/rejected-$scenario"; then
+    echo "M13 did not safely refuse the $scenario ZIP fixture." >&2
+    exit 1
+  fi
+done
+echo "M13 structural and obfuscated ZIP upload refusals passed."
+
 curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -b "$work/cookies" \
   -F '_wpnonce=invalid' -F 'kiln_mcp_retain_theme_archive=1' \
   -F "kiln_mcp_theme_archive=@$work/theme.zip;type=application/zip" \
