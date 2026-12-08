@@ -439,6 +439,8 @@ requirements:
       - src/Infrastructure/WordPress/class-themerollbackregistrar.php
       - src/Infrastructure/WordPress/class-themefrontendhealth.php
       - src/Infrastructure/WordPress/class-themeupdateregistrar.php
+      - src/Infrastructure/WordPress/class-themenativebackupguard.php
+      - tests/Unit/ThemeNativeBackupGuardTest.php
       - testing/fixtures/mu-plugins/kiln-m13-test-adapter.php
       - testing/scripts/container-smoke.sh
       - tests/Unit/ThemeRollbackRegistrarTest.php
