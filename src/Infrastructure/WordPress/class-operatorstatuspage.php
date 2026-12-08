@@ -58,11 +58,11 @@ final class OperatorStatusPage {
 			class_exists( 'WP\\MCP\\Core\\McpAdapter' ),
 			$adapter_version,
 		);
-		$read_only  = defined( 'KILN_MCP_READ_ONLY' ) && true === constant( 'KILN_MCP_READ_ONLY' );
-		$file_mods  = ( ! defined( 'DISALLOW_FILE_MODS' ) || ! constant( 'DISALLOW_FILE_MODS' ) )
+		$read_only       = defined( 'KILN_MCP_READ_ONLY' ) && true === constant( 'KILN_MCP_READ_ONLY' );
+		$file_mods       = ( ! defined( 'DISALLOW_FILE_MODS' ) || ! constant( 'DISALLOW_FILE_MODS' ) )
 			&& wp_is_file_mod_allowed( 'theme' );
-		$can_update = current_user_can( 'update_themes' );
-		$method     = null;
+		$can_update      = current_user_can( 'update_themes' );
+		$method          = null;
 		if ( ! $read_only && $file_mods && $can_update && function_exists( 'get_filesystem_method' ) ) {
 			try {
 				$method = get_filesystem_method();
