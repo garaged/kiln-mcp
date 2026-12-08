@@ -373,6 +373,10 @@ curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -b "$work/cookies" \
   "$base/wp-admin/admin-post.php" -o "$work/capacity"
 grep -q 'CAPACITY_PASSED' "$work/capacity"
 
+# Refused uploads must not create, replace, or evict retained artifact records.
+artifact_state_before="$(wp eval --allow-root --path=/var/www/html 'echo hash("sha256", serialize(get_option("kiln_mcp_theme_artifacts", array())));')"
+test -n "$artifact_state_before"
+
 # The same authenticated endpoint must reject executable patterns and invalid nonces.
 php -r '
 $zip = new ZipArchive();
@@ -435,6 +439,13 @@ if (!$ok || !$zip->close()) { exit(1); }
   fi
 done
 echo "M13 structural and obfuscated ZIP upload refusals passed."
+artifact_state_after="$(wp eval --allow-root --path=/var/www/html 'echo hash("sha256", serialize(get_option("kiln_mcp_theme_artifacts", array())));')"
+if [ "$artifact_state_before" != "$artifact_state_after" ]; then
+  echo "M13 rejected ZIP uploads changed retained artifact records." >&2
+  exit 1
+fi
+echo "M13 refused ZIP uploads preserved retained artifact records."
+
 
 curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -b "$work/cookies" \
   -F '_wpnonce=invalid' -F 'kiln_mcp_retain_theme_archive=1' \
