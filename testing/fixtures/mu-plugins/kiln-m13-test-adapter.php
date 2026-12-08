@@ -247,6 +247,83 @@ add_action( 'admin_post_kiln_test_catalog', static function () {
 	wp_die( 'CATALOG_EFFECTS_PASSED' );
 } );
 
+/* Characterize WordPress's local ZIP update and temporary backup lifecycle. */
+add_action( 'admin_post_kiln_test_native_zip_recovery', static function () {
+	if ( ! current_user_can( 'manage_options' ) ) {
+		wp_die( 'Denied', '', array( 'response' => 403 ) );
+	}
+	check_admin_referer( 'kiln_mcp_issue_theme_approval' );
+	require_once ABSPATH . 'wp-admin/includes/admin.php';
+	$slug = 'kiln-m14-native-fixture';
+	$root = get_theme_root();
+	$target = $root . '/' . $slug;
+	$backup = WP_CONTENT_DIR . '/upgrade-temp-backup/themes/' . $slug;
+	$package = wp_tempnam( 'kiln-m14-native-fixture.zip' );
+	if ( ! is_string( $package ) || file_exists( $target ) || file_exists( $backup ) ) {
+		wp_die( 'NATIVE_ZIP_FIXTURE_FAILED' );
+	}
+	$old_style = "/* Theme Name: Kiln Native Fixture\nVersion: 1.0 */\n";
+	$new_style = "/* Theme Name: Kiln Native Fixture\nVersion: 2.0 */\n";
+	$index = "<?php // Disposable test fixture.\n";
+	$active = wp_get_theme()->get_stylesheet();
+	$upgrader = null;
+	$offer = static function () use ( $slug, $package ) {
+		return (object) array( 'response' => array( $slug => array( 'package' => $package ) ) );
+	};
+	$status = 'NATIVE_ZIP_FIXTURE_FAILED';
+	try {
+		if ( ! wp_mkdir_p( $target )
+			|| false === file_put_contents( $target . '/style.css', $old_style )
+			|| false === file_put_contents( $target . '/index.php', $index ) ) {
+			throw new RuntimeException();
+		}
+		$zip = new ZipArchive();
+		if ( true !== $zip->open( $package, ZipArchive::CREATE | ZipArchive::OVERWRITE )
+			|| ! $zip->addFromString( $slug . '/style.css', $new_style )
+			|| ! $zip->addFromString( $slug . '/index.php', $index )
+			|| ! $zip->close() ) {
+			throw new RuntimeException();
+		}
+		wp_clean_themes_cache();
+		$upgrader = new Theme_Upgrader( new Automatic_Upgrader_Skin() );
+		add_filter( 'pre_site_transient_update_themes', $offer, PHP_INT_MAX, 0 );
+		$updated = $upgrader->upgrade( $slug );
+		remove_filter( 'pre_site_transient_update_themes', $offer, PHP_INT_MAX );
+		if ( true !== $updated || ! is_file( $backup . '/style.css' )
+			|| $old_style !== file_get_contents( $backup . '/style.css' )
+			|| $new_style !== file_get_contents( $target . '/style.css' ) ) {
+			$status = 'NATIVE_ZIP_UPDATE_FAILED';
+		} else {
+			remove_action( 'shutdown', array( $upgrader, 'delete_temp_backup' ), 100 );
+			$restored = $upgrader->restore_temp_backup(
+				array( array( 'slug' => $slug, 'src' => $root, 'dir' => 'themes' ) )
+			);
+			wp_clean_themes_cache();
+			$status = true === $restored && ! file_exists( $backup )
+				&& $old_style === file_get_contents( $target . '/style.css' )
+				&& $index === file_get_contents( $target . '/index.php' )
+				&& $active === wp_get_theme()->get_stylesheet()
+				? 'NATIVE_ZIP_RECOVERY_PASSED' : 'NATIVE_ZIP_RESTORE_FAILED';
+		}
+	} catch ( Throwable $error ) {
+		$status = 'NATIVE_ZIP_EXCEPTION';
+	} finally {
+		remove_filter( 'pre_site_transient_update_themes', $offer, PHP_INT_MAX );
+		if ( $upgrader instanceof Theme_Upgrader ) {
+			remove_action( 'shutdown', array( $upgrader, 'delete_temp_backup' ), 100 );
+			remove_action( 'shutdown', array( $upgrader, 'restore_temp_backup' ), 10 );
+		}
+		global $wp_filesystem;
+		if ( WP_Filesystem() && $wp_filesystem ) {
+			$wp_filesystem->delete( $target, true );
+			$wp_filesystem->delete( $backup, true );
+		}
+		wp_delete_file( $package );
+		wp_clean_themes_cache();
+	}
+	wp_die( $status );
+} );
+
 /* Storage recovery and capacity checks never run outside the disposable stack. */
 add_action( 'admin_post_kiln_test_artifact_recovery', static function () {
 	if ( ! current_user_can( 'manage_options' ) ) {
@@ -295,3 +372,4 @@ add_filter( 'upgrader_pre_install', static function ( $response ) {
 	}
 	return $response;
 } );
+
