@@ -58,6 +58,19 @@ final class OperatorStatusPage {
 			class_exists( 'WP\\MCP\\Core\\McpAdapter' ),
 			$adapter_version,
 		);
+		$read_only  = defined( 'KILN_MCP_READ_ONLY' ) && true === constant( 'KILN_MCP_READ_ONLY' );
+		$file_mods  = ( ! defined( 'DISALLOW_FILE_MODS' ) || ! constant( 'DISALLOW_FILE_MODS' ) )
+			&& wp_is_file_mod_allowed( 'theme' );
+		$can_update = current_user_can( 'update_themes' );
+		$method     = null;
+		if ( ! $read_only && $file_mods && $can_update && function_exists( 'get_filesystem_method' ) ) {
+			try {
+				$method = get_filesystem_method();
+			} catch ( \Throwable ) {
+				$method = null;
+			}
+		}
+		$statuses[] = self::theme_file_status( $read_only, $file_mods, $can_update, $method );
 		?>
 		<div class="wrap">
 			<h1><?php esc_html_e( 'Kiln MCP status', 'kiln-mcp' ); ?></h1>
@@ -130,6 +143,40 @@ final class OperatorStatusPage {
 				'state' => $adapter_compatible ? 'ready' : 'blocked',
 				'value' => null === $adapter_version ? __( 'not detected', 'kiln-mcp' ) : $adapter_version,
 			),
+		);
+	}
+
+	/**
+	 * Reports a fixed, redacted indication of theme-file compatibility.
+	 *
+	 * The selected method is a preliminary check, not proof of write access.
+	 *
+	 * @param bool        $read_only Kiln's read-only profile is enabled.
+	 * @param bool        $file_mods WordPress permits file modifications.
+	 * @param bool        $can_update Current administrator may update themes.
+	 * @param string|null $method WordPress filesystem method, if available.
+	 * @return array{label: string, state: string, value: string} Safe status.
+	 */
+	public static function theme_file_status( bool $read_only, bool $file_mods, bool $can_update, ?string $method ): array {
+		$state = 'blocked';
+		if ( $read_only ) {
+			$value = __( 'Kiln is in read-only mode; theme file changes are disabled.', 'kiln-mcp' );
+		} elseif ( ! $file_mods ) {
+			$value = __( 'WordPress policy disables file modifications.', 'kiln-mcp' );
+		} elseif ( ! $can_update ) {
+			$value = __( 'Your WordPress account cannot update themes.', 'kiln-mcp' );
+		} elseif ( 'direct' === $method ) {
+			$state = 'check';
+			$value = __( 'WordPress selected direct file access; update readiness still depends on permissions and recovery checks.', 'kiln-mcp' );
+		} else {
+			$state = 'check';
+			$value = __( 'The filesystem connection could not be confirmed for Kiln theme updates.', 'kiln-mcp' );
+		}
+
+		return array(
+			'label' => __( 'Theme file access', 'kiln-mcp' ),
+			'state' => $state,
+			'value' => $value,
 		);
 	}
 }

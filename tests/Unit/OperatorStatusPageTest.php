@@ -51,4 +51,20 @@ final class OperatorStatusPageTest extends TestCase {
 		self::assertStringNotContainsString( 'https://', strtolower( $encoded ) );
 		self::assertStringNotContainsString( '/var/', strtolower( $encoded ) );
 	}
+	public function test_theme_file_status_reports_policy_and_permission_without_claiming_write_access(): void {
+		self::assertSame( 'Kiln is in read-only mode; theme file changes are disabled.', OperatorStatusPage::theme_file_status( true, false, false, null )['value'] );
+		self::assertSame( 'WordPress policy disables file modifications.', OperatorStatusPage::theme_file_status( false, false, false, null )['value'] );
+		self::assertSame( 'Your WordPress account cannot update themes.', OperatorStatusPage::theme_file_status( false, true, false, null )['value'] );
+
+		$direct = OperatorStatusPage::theme_file_status( false, true, true, 'direct' );
+		self::assertSame( 'check', $direct['state'] );
+		self::assertStringContainsString( 'still depends', $direct['value'] );
+
+		$other = OperatorStatusPage::theme_file_status( false, true, true, 'ssh2:secret@host.example/path' );
+		self::assertSame( 'check', $other['state'] );
+		self::assertStringNotContainsString( 'secret', serialize( $other ) );
+		self::assertStringNotContainsString( 'host.example', serialize( $other ) );
+		self::assertSame( $other, OperatorStatusPage::theme_file_status( false, true, true, null ) );
+	}
+
 }

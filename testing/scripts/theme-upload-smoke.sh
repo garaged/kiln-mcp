@@ -23,6 +23,12 @@ curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -c "$work/cookies" -b "$wor
   "$base/wp-login.php" -o "$work/login"
 curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -b "$work/cookies" \
   "$base/wp-admin/tools.php?page=kiln-mcp-theme-approvals" -o "$work/page"
+curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -b "$work/cookies" \
+  "$base/wp-admin/tools.php?page=kiln-mcp-status" -o "$work/operator-status"
+if ! grep -q 'WordPress selected direct file access' "$work/operator-status"; then
+  echo "Operator status did not report the direct filesystem check." >&2
+  exit 1
+fi
 nonce="$(php -r '$s=file_get_contents($argv[1]); if (preg_match("/name=\"_wpnonce\" value=\"([^\"]+)\"/", $s, $m)) echo $m[1];' "$work/page")"
 if [ -z "$nonce" ]; then
   echo "M13 upload test could not find an authenticated approval form." >&2

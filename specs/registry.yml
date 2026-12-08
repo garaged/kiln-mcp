@@ -486,3 +486,11 @@ requirements:
       - testing/scripts/hardened-fpm-smoke.sh
       - testing/scripts/hardened-fpm-probe.sh
       - .github/workflows/hardened-fpm.yml
+
+  - id: REQ-M14-004
+    source: specs/requirements/m14-custom-theme-zip-updates.md
+    validation:
+      - src/Infrastructure/WordPress/class-operatorstatuspage.php
+      - tests/Unit/OperatorStatusPageTest.php
+      - testing/scripts/theme-upload-smoke.sh
+      - testing/scripts/hardened-profile-smoke.sh

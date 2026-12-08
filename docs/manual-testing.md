@@ -243,3 +243,12 @@ denials. A second phase switches only the disposable Kiln read-only flag to
 exercise its signed probe hooks; file modification prohibitions and ownership
 remain unchanged. This fixture does not validate production
 configuration, real certificates, server aliases or database topology.
+
+## M14 operator theme-file status
+
+In **Tools → Kiln MCP status**, inspect **Theme file access**. A read-only
+profile, WordPress file-modification policy or missing theme-update capability
+should be reported as blocked. If WordPress selects direct access, the status
+should indicate that permissions and recovery checks still determine whether an
+update can proceed. It must not show paths, connection details or credentials.
+This check does not establish that the M14 ZIP-update ability is implemented.

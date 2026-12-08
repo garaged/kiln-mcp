@@ -697,3 +697,21 @@ function remove_filter( string $hook, callable $callback, int $priority = 10 ): 
 	unset( $GLOBALS['kiln_mcp_test_filter'] );
 	return true;
 }
+
+/**
+ * @param string $context The file modification context.
+ * @return bool Whether modifications are allowed.
+ */
+function wp_is_file_mod_allowed( string $context ): bool {
+	return true;
+}
+
+/**
+ * @param array<string, mixed> $args Connection details.
+ * @param string $context Directory to check.
+ * @param bool $allow_relaxed_file_ownership Whether to relax ownership.
+ * @return string Selected filesystem method.
+ */
+function get_filesystem_method( array $args = array(), string $context = '', bool $allow_relaxed_file_ownership = false ): string {
+	return 'direct';
+}
