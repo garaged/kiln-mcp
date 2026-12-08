@@ -979,6 +979,69 @@ if ( false !== strpos( strtolower( $html ), "password" ) || false !== strpos( st
 }
 '
 
+# Exercise all theme effects as two real unprivileged users.  Author can reach
+# MCP but has no theme-management capabilities; subscriber cannot even connect.
+# A real matching approval proves capability denial happens before consumption.
+wp eval --allow-root --path="$wp_path" --user=kiln-admin '
+$store = new \KilnMcp\Infrastructure\WordPress\ThemeApprovalStore();
+$admin_id = get_current_user_id();
+$active = wp_get_theme()->get_stylesheet();
+$target = "kiln-mcp-theme-alternate";
+$theme = wp_get_theme($target);
+if (!$admin_id || !$theme->exists() || $active === $target) {
+    throw new RuntimeException("M13 role-denial fixture unavailable.");
+}
+$identity = hash("sha256", (string) $theme->get("Version"));
+$before_themes = array_keys(wp_get_themes());
+sort($before_themes);
+$cases = array(
+    "activate" => "kiln/activate-theme",
+    "rollback" => "kiln/rollback-theme",
+    "install_uploaded_zip" => "kiln/install-uploaded-theme",
+    "install_wordpress_org" => "kiln/install-wordpress-org-theme",
+    "update" => "kiln/update-theme",
+);
+foreach ($cases as $action => $ability_name) {
+    wp_set_current_user($admin_id);
+    $token = $store->issue($action, $target, $identity, $active);
+    $input = array(
+        "target" => $target,
+        "identity" => $identity,
+        "expected_active_stylesheet" => $active,
+        "approval_token" => $token,
+    );
+    if ("install_uploaded_zip" === $action) {
+        $input["artifact_id"] = str_repeat("a", 32);
+    }
+    \KilnMcp\Capability\ThemeManagement\ThemeRequest::from_input($action, $input);
+    $ability = wp_get_ability($ability_name);
+    if (null === $ability) {
+        throw new RuntimeException("M13 theme effect missing.");
+    }
+    foreach (array("kiln-subscriber", "kiln-author") as $login) {
+        $user = get_user_by("login", $login);
+        if (!$user) {
+            throw new RuntimeException("M13 role-denial user missing.");
+        }
+        wp_set_current_user((int) $user->ID);
+        $result = $ability->execute($input);
+        if (!is_wp_error($result) || "kiln_theme_denied" !== $result->get_error_code()) {
+            throw new RuntimeException("M13 theme effect did not deny the unprivileged role.");
+        }
+    }
+    wp_set_current_user($admin_id);
+    if (!$store->consume($action, $target, $identity, $active, $token)) {
+        throw new RuntimeException("M13 role denial consumed an unused approval.");
+    }
+}
+$after_themes = array_keys(wp_get_themes());
+sort($after_themes);
+if ($before_themes !== $after_themes || $active !== wp_get_theme()->get_stylesheet()) {
+    throw new RuntimeException("M13 role denial changed installed or active themes.");
+}
+echo "M13 subscriber and author theme-effect denial checks passed.\n";
+'
+
 # Boot a separate WordPress process with the production-style read-only profile.
 wp --require=/opt/kiln/scripts/readonly-preload.php eval --allow-root --path="$wp_path" --user=kiln-admin '
 foreach ( array(
