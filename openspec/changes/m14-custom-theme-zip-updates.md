@@ -23,6 +23,11 @@ The shared uploaded-ZIP request contract also refuses a null or malformed artifa
 identifier before the adapter can admit an effect. This is a hardening of the
 existing installation contract, not the M14 update implementation.
 
+The local approval page also permits an administrator to inspect a bounded
+content fingerprint of an installed local theme. This is an observation and
+must be recomputed under the effect locks before approval consumption; it is
+not a backup, an approval, or evidence that an update has completed.
+
 ## Native API investigation
 
 WordPress's `Theme_Upgrader::install(... overwrite_package=true)` is not

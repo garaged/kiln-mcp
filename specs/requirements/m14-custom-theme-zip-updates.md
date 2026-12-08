@@ -57,3 +57,15 @@ as applicable; no test may rely solely on a stylesheet/version check. A local
 Rancher Desktop acceptance shall use a verified custom theme ZIP and no
 production data. Unsupported filesystem transports shall fail explicitly
 without exposing credentials. No production deployment is authorized.
+
+## REQ-M14-006 — administrator content identity
+
+An administrator with theme options access may request a redacted, deterministic
+content identity for one locally installed theme. The request must use a local
+nonce and a bounded stylesheet, resolving its directory through WordPress rather
+than accepting a filesystem path. The scan shall refuse links, non-regular
+files, inaccessible trees, more than 4096 entries, more than 64 MiB of content,
+or excessive depth. The identity shall include file paths and file contents
+and empty directory names, but expose no names, paths, or source. It is an
+observation, not an atomic snapshot or a recovery copy; independently changing
+files can invalidate it and it does not itself authorize an update.

@@ -85,6 +85,16 @@ final class ThemeApprovalPage {
 				</table>
 				<?php submit_button( __( 'Issue one-time theme update approval', 'kiln-mcp' ), 'secondary', 'kiln_mcp_issue_theme_update_approval' ); ?>
 			</form>
+			<form method="post">
+				<?php wp_nonce_field( self::NONCE_ACTION ); ?>
+				<table class="form-table" role="presentation">
+					<tr>
+						<th scope="row"><label for="kiln-mcp-fingerprint-stylesheet"><?php esc_html_e( 'Installed theme stylesheet', 'kiln-mcp' ); ?></label></th>
+						<td><input id="kiln-mcp-fingerprint-stylesheet" name="kiln_mcp_fingerprint_stylesheet" required type="text" /></td>
+					</tr>
+				</table>
+				<?php submit_button( __( 'Inspect installed theme identity', 'kiln-mcp' ), 'secondary', 'kiln_mcp_inspect_theme_identity' ); ?>
+			</form>
 			<form method="post" enctype="multipart/form-data">
 				<?php wp_nonce_field( self::NONCE_ACTION ); ?>
 				<table class="form-table" role="presentation">
@@ -138,6 +148,10 @@ final class ThemeApprovalPage {
 	 * @return array{type: string, message: string}|null Renderable page notice.
 	 */
 	private function handle_issue_request(): ?array {
+		if ( isset( $_POST['kiln_mcp_inspect_theme_identity'] ) ) {
+			return $this->inspect_theme_identity();
+		}
+
 		if ( isset( $_POST['kiln_mcp_issue_theme_update_approval'] ) ) {
 			return $this->issue_theme_update_approval();
 		}
@@ -193,6 +207,40 @@ final class ThemeApprovalPage {
 	}
 
 
+
+	/**
+	 * Computes a bounded identity for one WordPress-resolved installed theme.
+	 *
+	 * @return array{type: string, message: string} Redacted renderable notice.
+	 */
+	private function inspect_theme_identity(): array {
+		check_admin_referer( self::NONCE_ACTION );
+		$raw = filter_input( INPUT_POST, 'kiln_mcp_fingerprint_stylesheet', FILTER_UNSAFE_RAW );
+		if ( ! is_string( $raw ) || 1 !== preg_match( '/\\A[a-z0-9][a-z0-9_-]{0,99}\\z/D', $raw ) ) {
+			return array( 'type' => 'error', 'message' => __( 'That installed theme cannot be inspected.', 'kiln-mcp' ) );
+		}
+		$theme = wp_get_theme( $raw );
+		$root  = get_theme_root( $raw );
+		if ( ! $theme->exists() || is_link( $root ) ) {
+			return array( 'type' => 'error', 'message' => __( 'That installed theme cannot be inspected.', 'kiln-mcp' ) );
+		}
+		$root_path = realpath( $root );
+		$directory = $theme->get_stylesheet_directory();
+		$resolved  = realpath( $directory );
+		if ( false === $root_path || false === $resolved || is_link( $directory )
+			|| $resolved !== rtrim( $root_path, '/' ) . '/' . $raw ) {
+			return array( 'type' => 'error', 'message' => __( 'That installed theme cannot be inspected.', 'kiln-mcp' ) );
+		}
+		$identity = InstalledThemeFingerprint::calculate( $directory );
+		if ( null === $identity ) {
+			return array( 'type' => 'error', 'message' => __( 'That installed theme cannot be inspected.', 'kiln-mcp' ) );
+		}
+		return array(
+			'type'    => 'success',
+			/* translators: %s: bounded installed theme identity. */
+			'message' => sprintf( __( 'Installed theme content identity: %s', 'kiln-mcp' ), $identity ),
+		);
+	}
 
 	/**
 	 * Issues an exact installed-theme update approval for its current release.

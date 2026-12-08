@@ -479,6 +479,10 @@ class WP_Theme {
 	/**
 	 * @return string
 	 */
+	public function get_stylesheet_directory(): string {
+		return '';
+	}
+
 	public function get_stylesheet(): string {
 		return '';
 	}
@@ -496,6 +500,13 @@ class WP_Theme {
 	public function get_block_patterns(): array {
 		return array();
 	}
+}
+
+/**
+ * @return string
+ */
+function get_theme_root( string $stylesheet_or_template = '' ): string {
+	return '';
 }
 
 /**

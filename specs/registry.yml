@@ -494,3 +494,12 @@ requirements:
       - tests/Unit/OperatorStatusPageTest.php
       - testing/scripts/theme-upload-smoke.sh
       - testing/scripts/hardened-profile-smoke.sh
+
+  - id: REQ-M14-006
+    source: specs/requirements/m14-custom-theme-zip-updates.md
+    validation:
+      - src/Infrastructure/WordPress/class-installedthemefingerprint.php
+      - src/Infrastructure/WordPress/class-themeapprovalpage.php
+      - tests/Unit/InstalledThemeFingerprintTest.php
+      - testing/scripts/theme-upload-smoke.sh
+      - docs/manual-testing.md

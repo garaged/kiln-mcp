@@ -250,6 +250,15 @@ Automated request-contract tests verify that a ZIP installation request refuses
 null, non-string, malformed, and missing artifact IDs. This boundary check does
 not implement or manually validate the M14 update action.
 
+## M14 installed theme content identity
+
+In a disposable site, open **Tools → Kiln theme approvals**, enter an installed
+stylesheet under **Inspect installed theme identity**, and confirm the response
+contains only a 64-character content digest. Change a fixture theme file without
+changing its version and confirm a new digest is shown. An unknown stylesheet
+or unsafe tree must be refused. This inspection does not perform an update or
+prove recovery.
+
 ## M14 operator theme-file status
 
 In **Tools → Kiln MCP status**, inspect **Theme file access**. A read-only

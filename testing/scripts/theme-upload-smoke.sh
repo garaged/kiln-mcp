@@ -35,6 +35,26 @@ if [ -z "$nonce" ]; then
   exit 1
 fi
 
+# The administrator can obtain a content identity without disclosing file paths.
+current_theme="$(wp option get stylesheet --allow-root --path=/var/www/html)"
+curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -b "$work/cookies" \
+  --data-urlencode "_wpnonce=$nonce" --data-urlencode 'kiln_mcp_inspect_theme_identity=1' \
+  --data-urlencode "kiln_mcp_fingerprint_stylesheet=$current_theme" \
+  "$base/wp-admin/tools.php?page=kiln-mcp-theme-approvals" -o "$work/fingerprint"
+if ! grep -Eq 'Installed theme content identity: [a-f0-9]{64}' "$work/fingerprint" \
+  || grep -q '/var/www/html/' "$work/fingerprint"; then
+  echo "Installed theme identity did not produce a redacted digest." >&2
+  exit 1
+fi
+curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -b "$work/cookies" \
+  --data-urlencode '_wpnonce=invalid' --data-urlencode 'kiln_mcp_inspect_theme_identity=1' \
+  --data-urlencode "kiln_mcp_fingerprint_stylesheet=$current_theme" \
+  "$base/wp-admin/tools.php?page=kiln-mcp-theme-approvals" -o "$work/fingerprint-bad-nonce"
+if grep -q 'Installed theme content identity:' "$work/fingerprint-bad-nonce"; then
+  echo "Installed theme identity accepted an invalid nonce." >&2
+  exit 1
+fi
+
 curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -b "$work/cookies" \
   -F "_wpnonce=$nonce" -F 'kiln_mcp_retain_theme_archive=1' \
   -F "kiln_mcp_theme_archive=@$work/theme.zip;type=application/zip" \
