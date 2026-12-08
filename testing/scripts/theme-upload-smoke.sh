@@ -125,11 +125,12 @@ fi
 run_mcp_zip_test() {
 if ! KILN_HTTP_PASSWORD="$http_password" KILN_HTTP_ACTIVE="$active_theme" \
   KILN_HTTP_ARTIFACT="$artifact" KILN_HTTP_DIGEST="$digest" KILN_HTTP_TOKEN="$token" \
+  KILN_HTTP_MODE="${KILN_HTTP_MODE:-normal}" \
   KILN_HTTP_INJECT_FAILURE="${KILN_HTTP_INJECT_FAILURE:-0}" php <<'PHP'
 <?php
 declare(strict_types=1);
 
-function m13_http_request(array $payload, string $auth, ?string $session = null): array {
+function m13_http_request(array $payload, string $auth, ?string $session = null, bool $allow_client_error = false): array {
     $host = getenv('KILN_MCP_PUBLIC_HOST') ?: '127.0.0.1:8080';
     $headers = array(
         'Host: ' . $host,
@@ -150,7 +151,9 @@ function m13_http_request(array $payload, string $auth, ?string $session = null)
     )));
     $body = file_get_contents('http://wordpress/?rest_route=/kiln-mcp/mcp', false, $context);
     $response_headers = $http_response_header ?? array();
-    if (!is_string($body) || !str_starts_with($response_headers[0] ?? '', 'HTTP/1.1 2')) {
+    $status = $response_headers[0] ?? '';
+    if (!is_string($body) || (!str_starts_with($status, 'HTTP/1.1 2')
+        && !($allow_client_error && str_starts_with($status, 'HTTP/1.1 4')))) {
         throw new RuntimeException('M13 MCP HTTP request failed.');
     }
     return array($body, $response_headers);
@@ -180,12 +183,38 @@ try {
         'jsonrpc' => '2.0', 'method' => 'notifications/initialized', 'params' => new stdClass(),
     ), $auth, $session);
     $arguments = array(
-        'target' => 'kiln-upload-fixture',
-        'identity' => getenv('KILN_HTTP_DIGEST'),
-        'expected_active_stylesheet' => getenv('KILN_HTTP_ACTIVE'),
-        'approval_token' => getenv('KILN_HTTP_TOKEN'),
         'artifact_id' => getenv('KILN_HTTP_ARTIFACT'),
+        'approval_token' => getenv('KILN_HTTP_TOKEN'),
+        'expected_active_stylesheet' => getenv('KILN_HTTP_ACTIVE'),
+        'identity' => getenv('KILN_HTTP_DIGEST'),
+        'target' => 'kiln-upload-fixture',
     );
+    if ('negative' === getenv('KILN_HTTP_MODE')) {
+        $changed_digest = str_repeat('f', 64);
+        if ($changed_digest === getenv('KILN_HTTP_DIGEST')) {
+            $changed_digest = str_repeat('e', 64);
+        }
+        $cases = array(
+            array_replace($arguments, array('identity' => $changed_digest)),
+            array_replace($arguments, array('expected_active_stylesheet' => 'kiln-incorrect-state')),
+            $arguments + array('source' => 'https://example.invalid/theme.zip'),
+            array_diff_key($arguments, array('artifact_id' => true)),
+        );
+        foreach ($cases as $offset => $case) {
+            $id = $offset + 10;
+            list($body) = m13_http_request(array(
+                'jsonrpc' => '2.0', 'id' => $id, 'method' => 'tools/call',
+                'params' => array('name' => 'kiln-install-uploaded-theme', 'arguments' => $case),
+            ), $auth, $session, true);
+            $response = json_decode($body, true, 512, JSON_THROW_ON_ERROR);
+            if ($id !== ($response['id'] ?? null)
+                || !(isset($response['error']) || true === ($response['result']['isError'] ?? false))
+                || str_contains($body, getenv('KILN_HTTP_TOKEN'))) {
+                throw new RuntimeException('M13 invalid MCP request was not safely refused.');
+            }
+        }
+        exit(0);
+    }
     $injected_failure = '1' === getenv('KILN_HTTP_INJECT_FAILURE');
     foreach ($injected_failure ? array(2) : array(2, 3) as $id) {
         list($body) = m13_http_request(array(
@@ -225,9 +254,16 @@ then
   exit 1
 fi
 }
+# Invalid HTTP requests must be refused without consuming the approval.
+KILN_HTTP_MODE=negative run_mcp_zip_test
+if wp theme is-installed kiln-upload-fixture --allow-root --path=/var/www/html >/dev/null 2>&1; then
+  echo "M13 invalid HTTP requests installed a theme." >&2
+  exit 1
+fi
 # First prove native upgrader exceptions remain redacted and produce an audit.
+# Reaching the upgrader also confirms the earlier refusals preserved the approval.
 wp option update kiln_m13_fixture_throw_upgrader 1 --allow-root --path=/var/www/html >/dev/null
-KILN_HTTP_INJECT_FAILURE=1 run_mcp_zip_test
+KILN_HTTP_MODE=normal KILN_HTTP_INJECT_FAILURE=1 run_mcp_zip_test
 wp option delete kiln_m13_fixture_throw_upgrader --allow-root --path=/var/www/html >/dev/null
 wp eval --allow-root --path=/var/www/html '
 $receipts = get_option("kiln_mcp_audit_receipts", array());
@@ -248,7 +284,7 @@ if [ -z "$token" ]; then
   echo "M13 could not reissue approval after the failed effect." >&2
   exit 1
 fi
-KILN_HTTP_INJECT_FAILURE=0 run_mcp_zip_test
+KILN_HTTP_MODE=normal KILN_HTTP_INJECT_FAILURE=0 run_mcp_zip_test
 # Also verify the approval itself was consumed; state-based replay refusal alone
 # would not distinguish an unconsumed approval from an already installed theme.
 KILN_HTTP_TOKEN="$token" KILN_HTTP_DIGEST="$digest" KILN_HTTP_ACTIVE="$active_theme" \

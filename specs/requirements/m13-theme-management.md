@@ -7,7 +7,7 @@ Kiln shall list at most 20 installed theme metadata records with allow-listed na
 Kiln shall admit only installed themes, a closed WordPress.org slug, or a locally administrator-uploaded ZIP identified by bounded metadata and an artifact digest. It shall refuse remote URLs, local paths, raw archive content, and MCP-supplied binary data. Before an uploaded ZIP install, Kiln shall reject archives without a single root matching the approved stylesheet and a root style.css, and refuse installation when the target is already installed.
 
 ## REQ-M13-003 — one-time local approval
-Each installation, update, activation, or rollback shall require a current, unconsumed local `manage_options` approval bound to exact action, stylesheet, artifact/version identity, and pre-action state.
+Each installation, update, activation, or rollback shall require a current, unconsumed local `manage_options` approval bound to exact action, stylesheet, artifact/version identity, and pre-action state. Requests shall admit the exact action-specific field set regardless of JSON object field order and reject missing or extra fields.
 
 ## REQ-M13-004 — bounded effects and rollback
 Kiln shall execute one exact admitted operation using WordPress-native theme APIs, recheck state and capability immediately before effect, record only redacted local evidence, and provide health-checked rollback only to the immediately previous installed theme.

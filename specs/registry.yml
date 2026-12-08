@@ -450,6 +450,7 @@ requirements:
       - tests/Unit/ThemeApprovalTest.php
       - tests/Unit/ThemeWordPressOrgRegistrarTest.php
       - tests/Unit/ThemeUpdateRegistrarTest.php
+      - testing/scripts/theme-upload-smoke.sh
       - docs/acceptance/m13-rancher-desktop-arm64.md
   - id: REQ-M13-006
     source: specs/requirements/m13-theme-management.md

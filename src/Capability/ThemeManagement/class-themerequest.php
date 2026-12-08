@@ -47,7 +47,11 @@ final class ThemeRequest {
 			$expected_keys[] = 'artifact_id';
 		}
 
-		if ( ! ThemeAction::is_supported( $action ) || array_keys( $input ) !== $expected_keys ) {
+		$actual_keys = array_keys( $input );
+		sort( $actual_keys );
+		sort( $expected_keys );
+
+		if ( ! ThemeAction::is_supported( $action ) || $actual_keys !== $expected_keys ) {
 			throw new InvalidArgumentException( 'Theme request is invalid.' );
 		}
 
