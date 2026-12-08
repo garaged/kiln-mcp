@@ -230,6 +230,12 @@ add_action( 'admin_post_kiln_test_catalog', static function () {
 	}
 	try {
 		$blocked = $update->execute( $input );
+		$receipts = get_option( 'kiln_mcp_audit_receipts', array() );
+		$receipt = is_array( $receipts ) ? end( $receipts ) : false;
+		if ( ! is_array( $receipt ) || 'kiln/update-theme' !== ( $receipt['ability'] ?? null )
+			|| 'existing_theme_backup' !== ( $receipt['caller_capability_class'] ?? null ) ) {
+			wp_die( 'CATALOG_BACKUP_GUARD_NOT_REACHED' );
+		}
 		$records = get_option( 'kiln_mcp_theme_approvals', array() );
 		$approval_preserved = false;
 		foreach ( is_array( $records ) ? $records : array() as $record ) {
