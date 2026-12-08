@@ -467,3 +467,16 @@ if ! grep -q 'CATALOG_EFFECTS_PASSED' "$work/catalog"; then
 fi
 
 echo "M13 multipart upload and catalog checks passed."
+
+# Characterize core's local ZIP update and byte-for-byte temporary restoration
+# before Kiln relies on that lifecycle for the planned custom update ability.
+curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -b "$work/cookies" \
+  --data-urlencode 'action=kiln_test_native_zip_recovery' --data-urlencode "_wpnonce=$nonce" \
+  "$base/wp-admin/admin-post.php" -o "$work/native-zip-recovery"
+if ! grep -q 'NATIVE_ZIP_RECOVERY_PASSED' "$work/native-zip-recovery"; then
+  echo "WordPress native ZIP update or temporary backup recovery failed." >&2
+  grep -o 'NATIVE_ZIP_[A-Z_]*' "$work/native-zip-recovery" | head -n 1 >&2 || true
+  exit 1
+fi
+echo "Native local ZIP update and temporary backup restoration passed."
+
