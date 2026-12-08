@@ -355,6 +355,26 @@ if grep -q 'ZIP update preview binding (not an approval):' "$work/update-preview
   exit 1
 fi
 
+curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -b "$work/cookies" \
+  --data-urlencode "_wpnonce=$nonce" --data-urlencode 'kiln_mcp_preview_zip_update=1' \
+  --data-urlencode "kiln_mcp_preview_target=$current_theme" \
+  --data-urlencode "kiln_mcp_preview_artifact=$artifact" --data-urlencode "kiln_mcp_preview_digest=$digest" \
+  "$base/wp-admin/tools.php?page=kiln-mcp-theme-approvals" -o "$work/update-preview-wrong-target"
+if ! grep -q 'That ZIP update cannot be previewed' "$work/update-preview-wrong-target" \
+  || grep -q 'ZIP update preview binding (not an approval):' "$work/update-preview-wrong-target"; then
+  echo "ZIP update preview accepted a mismatched theme root." >&2
+  exit 1
+fi
+curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -b "$work/cookies" \
+  --data-urlencode '_wpnonce=invalid' --data-urlencode 'kiln_mcp_preview_zip_update=1' \
+  --data-urlencode 'kiln_mcp_preview_target=kiln-upload-fixture' \
+  --data-urlencode "kiln_mcp_preview_artifact=$artifact" --data-urlencode "kiln_mcp_preview_digest=$digest" \
+  "$base/wp-admin/tools.php?page=kiln-mcp-theme-approvals" -o "$work/update-preview-bad-nonce"
+if grep -q 'ZIP update preview binding (not an approval):' "$work/update-preview-bad-nonce"; then
+  echo "ZIP update preview accepted an invalid nonce." >&2
+  exit 1
+fi
+
 unset http_password token
 
 # Expire the retained fixture, then prove the next valid upload prunes its bytes.
