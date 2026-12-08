@@ -11,3 +11,13 @@
 ## Non-goals
 
 M9 does not add MCP tools, a custom transport or server, a relay, browser CORS handling, OAuth, credential generation/storage, remote update checks, telemetry, automatic activation/update/rollback, or broader capability authority.
+
+## Portable release verification
+Container-built checksum sidecars MUST use the archive filename without a
+container-only path. Verification MUST compare the supplied archive's actual
+SHA-256 against the sidecar regardless of the caller's working directory,
+and MUST accept legacy sidecars containing an absolute container path while
+rejecting malformed or mismatched digests. The containerized builder MUST
+support an operator-selected output directory within the checkout without
+overwriting an existing artifact. CI MUST verify the same generated checksum
+outside the build container and test modified and malformed artifacts.

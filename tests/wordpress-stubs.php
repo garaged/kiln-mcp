@@ -2,6 +2,18 @@
 
 declare(strict_types=1);
 
+class wpdb {
+	public string $options = 'wp_options';
+
+	public function prepare( string $query, mixed ...$args ): string {
+		return $query;
+	}
+
+	public function get_var( ?string $query = null, int $x = 0, int $y = 0 ): mixed {
+		return null;
+	}
+}
+
 class WP_Post {
 	public int $ID;
 	public string $post_title;
@@ -70,6 +82,15 @@ function add_action( string $hook_name, callable $callback, int $priority = 10, 
 		'accepted' => $accepted_args,
 	);
 	$GLOBALS['kiln_mcp_test_actions'] = $actions;
+}
+
+/**
+ * @param string $hook_name Action hook name.
+ * @return int Number of times the action has fired.
+ */
+function did_action( string $hook_name ): int {
+	$actions = $GLOBALS['kiln_mcp_test_did_actions'] ?? array();
+	return is_array( $actions ) && isset( $actions[ $hook_name ] ) && is_int( $actions[ $hook_name ] ) ? $actions[ $hook_name ] : 0;
 }
 
 /**
@@ -354,6 +375,14 @@ function sanitize_key( string $key ): string {
 	return $key;
 }
 
+function sanitize_file_name( string $filename ): string {
+	return $filename;
+}
+
+function sanitize_text_field( string $str ): string {
+	return $str;
+}
+
 function wp_unslash( mixed $value ): mixed {
 	return $value;
 }
@@ -436,6 +465,10 @@ function wp_insert_term( string $term, string $taxonomy, array $args = array() )
 
 
 class WP_Theme {
+	public function exists(): bool {
+		return true;
+	}
+
 	/**
 	 * @return string
 	 */
@@ -468,15 +501,54 @@ class WP_Theme {
 /**
  * @return WP_Theme
  */
-function wp_get_theme(): WP_Theme {
+function wp_get_theme( string $stylesheet = '' ): WP_Theme {
 	return new WP_Theme();
 }
 
 /**
- * @return bool
+ * @return void
  */
+function switch_theme( string $stylesheet ): void {
+}
+
+/**
+ * @return array<string, WP_Theme>
+ */
+function wp_get_themes(): array {
+	return array();
+}
+
+/**
+ * @return void
+ */
+function wp_update_themes(): void {
+}
+
+/**
+ * @return mixed
+ */
+function get_site_transient( string $transient ): mixed {
+	return $GLOBALS['kiln_mcp_test_site_transient'] ?? false;
+}
+
 function wp_is_block_theme(): bool {
 	return false;
+}
+
+/**
+ * @param string               $action Theme directory API action.
+ * @param array<string, mixed> $args   Theme directory API arguments.
+ * @return object Theme information or a refusal object.
+ */
+function themes_api( string $action, array $args = array() ): object {
+	return new WP_Error();
+}
+
+/**
+ * @return array<string, mixed>|false
+ */
+function wp_parse_url( string $url, int $component = -1 ): array|false {
+	return parse_url( $url );
 }
 
 /**
@@ -485,4 +557,143 @@ function wp_is_block_theme(): bool {
  */
 function get_block_templates( array $query = array(), string $template_type = 'wp_template' ): array {
 	return array();
+}
+
+function wp_delete_file( string $file ): void {
+}
+
+
+/**
+ * @return array<string, string>
+ */
+function wp_upload_dir( string|null $time = null, bool $create_dir = true, bool $refresh_cache = false ): array {
+	return array( 'basedir' => sys_get_temp_dir() );
+}
+
+/**
+ * @return bool
+ */
+function wp_mkdir_p( string $target ): bool {
+	return true;
+}
+
+/**
+ * @param array<string, mixed> $file      Uploaded file fields.
+ * @param array<string, mixed> $overrides Upload overrides.
+ * @return array<string, string>
+ */
+function wp_handle_upload( array $file, array $overrides = array(), string|null $time = null ): array {
+	return array();
+}
+
+
+class Automatic_Upgrader_Skin {
+}
+
+class Theme_Upgrader {
+	public object $skin;
+
+	/**
+	 * @param object $skin Upgrader skin.
+	 */
+	public function __construct( object $skin ) {
+		$this->skin = $skin;
+	}
+
+	/**
+	 * @param string               $package Local package path.
+	 * @param array<string, mixed> $args    Installation arguments.
+	 * @return bool|WP_Error
+	 */
+	public function install( string $package, array $args = array() ): bool|WP_Error {
+		return true;
+	}
+
+	/**
+	 * @param string               $stylesheet Theme stylesheet.
+	 * @param array<string, mixed> $args       Update arguments.
+	 * @return bool|WP_Error
+	 */
+	public function upgrade( string $stylesheet, array $args = array() ): bool|WP_Error {
+		return true;
+	}
+}
+
+function wp_cache_delete( string $key, string $group = '' ): bool {
+	$cache = $GLOBALS['kiln_mcp_test_cache'] ?? array();
+	if ( ! is_array( $cache ) || ! isset( $cache[ $group ] ) || ! is_array( $cache[ $group ] ) ) {
+		return false;
+	}
+	unset( $cache[ $group ][ $key ] );
+	$GLOBALS['kiln_mcp_test_cache'] = $cache;
+	return true;
+}
+
+function home_url( string $path = '' ): string {
+	return 'https://example.test' . $path;
+}
+
+function wp_salt( string $scheme = 'auth' ): string {
+	return 'disposable-test-salt';
+}
+
+function add_query_arg( string $key, string $value, string $url ): string {
+	return $url . '?' . rawurlencode( $key ) . '=' . rawurlencode( $value );
+}
+
+/**
+ * @param array<string, mixed> $args HTTP options.
+ * @return array<string, mixed>|WP_Error
+ */
+function wp_remote_get( string $url, array $args = array() ): array|WP_Error {
+	$fixture = $GLOBALS['kiln_mcp_test_http_fixture'] ?? null;
+	if ( is_callable( $fixture ) ) {
+		$response = $fixture( $url, $args );
+		if ( is_array( $response ) ) {
+			/** @var array<string, mixed> $response */
+			return $response;
+		}
+	}
+	return new WP_Error();
+}
+
+/** @param array<string, mixed> $response HTTP response. */
+function wp_remote_retrieve_response_code( array $response ): int|string {
+	$status = $response['response'] ?? null;
+	$code = is_array( $status ) ? ( $status['code'] ?? null ) : null;
+	return is_int( $code ) || is_string( $code ) ? $code : 0;
+}
+
+/**
+ * @param array<string, mixed> $response HTTP response.
+ * @return string|list<string>
+ */
+function wp_remote_retrieve_header( array $response, string $header ): string|array {
+	$headers = $response['headers'] ?? null;
+	$value = is_array( $headers ) ? ( $headers[ $header ] ?? null ) : null;
+	if ( is_array( $value ) ) {
+		return array_values( array_filter( $value, 'is_string' ) );
+	}
+	return is_string( $value ) ? $value : '';
+}
+
+/** @param array<string, mixed> $response HTTP response. */
+function wp_remote_retrieve_body( array $response ): string {
+	$body = $response['body'] ?? null;
+	return is_string( $body ) ? $body : '';
+}
+
+function nocache_headers(): void {
+}
+
+/** @param callable $callback Filter callback. */
+function add_filter( string $hook, callable $callback, int $priority = 10, int $accepted_args = 1 ): bool {
+	$GLOBALS['kiln_mcp_test_filter'] = $callback;
+	return true;
+}
+
+/** @param callable $callback Filter callback. */
+function remove_filter( string $hook, callable $callback, int $priority = 10 ): bool {
+	unset( $GLOBALS['kiln_mcp_test_filter'] );
+	return true;
 }

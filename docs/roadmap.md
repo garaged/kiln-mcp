@@ -19,8 +19,10 @@
 
 | Milestone | Larger capability bundle | Primary user value | Security exit gate |
 |---|---|---|---|
-| M10 | Bounded theme-context discovery | Safe active-theme, template, template-part, and pattern awareness before development recommendations | Merged |\n| M11 | Bounded page discovery and read | Safe page planning context before any page authoring | Merged |
-| M12 | Safe page drafting | Create and revise page drafts after page discovery | Draft-only standard pages, `edit_pages`/exact `edit_post`, opaque token, no lifecycle or structural mutation |
+| M10 | Bounded theme-context discovery | Safe active-theme, template, template-part, and pattern awareness before development recommendations | Merged |
+| M11 | Bounded page discovery and read | Safe page planning context before any page authoring | Merged |
+| M12 | Safe page drafting | Create and revise page drafts after page discovery | Merged |
+| M13 | Approval-gated theme management | Install, update, activate, and recover an exact theme safely | Local one-time admin approval; installed, WordPress.org, or local ZIP source; exact action/state binding; health-checked rollback |
 
 ## Definition of done
 
@@ -38,4 +40,4 @@ No milestone expands to generic REST forwarding, arbitrary database/filesystem a
 
 ## Current position
 
-Kiln has completed secure discovery (M1–M3), controlled draft authoring (M4), approval-gated lifecycle effects (M5), bounded site-structure development (M6), a governed read-only extension SDK (M7), official-adapter interoperability (M8), and production operator onboarding (M9). M10 adds only the safe visual-planning layer: active-theme metadata and bounded template, template-part, and active-theme-pattern metadata. Theme source, markup, configuration, file access, global pattern inventory, navigation mutation, style/global-style changes, and all theme mutation remain deliberately deferred.
+Kiln has delivered discovery and controlled authoring through M12. M13 adds approval-gated theme installation, update, activation, frontend health verification and rollback; it remains in its draft PR pending review and explicit merge approval. Synthetic and container acceptance do not authorize production deployment. Theme source access, arbitrary file access, navigation mutation and global-style mutation remain outside the M13 capability.

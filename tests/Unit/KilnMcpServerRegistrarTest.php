@@ -26,6 +26,9 @@ final class KilnMcpServerRegistrarTest extends TestCase {
 		$ability_names = $configured_abilities;
 		self::assertContains( 'kiln/site-health-summary', $ability_names );
 		self::assertContains( 'kiln/get-active-theme-context', $ability_names );
+		self::assertContains( 'kiln/list-installed-themes', $ability_names );
+		self::assertContains( 'kiln/activate-theme', $ability_names );
+		self::assertContains( 'kiln/rollback-theme', $ability_names );
 		self::assertContains( 'kiln/create-page-draft', $ability_names );
 		self::assertContains( 'kiln/update-page-draft', $ability_names );
 		self::assertContains( 'kiln/list-block-templates', $ability_names );
@@ -48,6 +51,24 @@ final class KilnMcpServerRegistrarTest extends TestCase {
 		self::assertContains( 'kiln-ext/example--facts', $names );
 		self::assertContains( 'kiln/custom-core', $names );
 		self::assertNotContains( 'unrelated/plugin-ability', $names );
+	}
+
+	public function test_read_only_server_rejects_registered_writes_and_extensions(): void {
+		$registrar = new KilnMcpServerRegistrar( true );
+		$names     = $registrar->ability_names(
+			array(
+				'kiln/activate-theme'       => new \stdClass(),
+				'kiln/create-post-draft'     => new \stdClass(),
+				'kiln-ext/example--facts'    => new \stdClass(),
+				'kiln/unknown-future-write'  => new \stdClass(),
+			)
+		);
+
+		self::assertContains( 'kiln/list-installed-themes', $names );
+		self::assertNotContains( 'kiln/activate-theme', $names );
+		self::assertNotContains( 'kiln/create-post-draft', $names );
+		self::assertNotContains( 'kiln-ext/example--facts', $names );
+		self::assertNotContains( 'kiln/unknown-future-write', $names );
 	}
 
 	public function test_it_requires_authentication_and_authoring_transport_capability(): void {

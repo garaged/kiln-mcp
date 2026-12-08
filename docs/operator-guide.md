@@ -17,7 +17,7 @@ The hashes must match exactly. Do not install a ZIP from an untrusted mirror.
 
 1. Back up the site using its existing host or WordPress backup process.
 2. Install and activate the official MCP Adapter.
-3. Upload the verified Kiln ZIP in **Plugins → Add New → Upload Plugin**, then activate Kiln.
+3. On a site that allows dashboard file modification, upload the verified Kiln ZIP in **Plugins → Add New → Upload Plugin**, then activate Kiln. On a hardened site with file modifications disabled, use its approved administrator-controlled deployment procedure; see [the production installation plan](production-installation-plan.md).
 4. As an administrator, open **Tools → Kiln MCP status**.
 5. Resolve every blocked check before connecting an MCP client. The page is read-only and contains no endpoint, credential, user, content, option, or filesystem data.
 6. Confirm the dedicated `kiln-mcp` server is visible only to an authenticated WordPress user with `edit_posts`. Tool-specific restrictions continue to apply.
@@ -41,7 +41,7 @@ Never use the disposable container test credentials, expose a development endpoi
 1. Take a site backup.
 2. In staging, install the new verified ZIP and run the status checks plus the normal MCP client smoke workflow.
 3. When upgrading the official MCP Adapter, run the documented candidate-version and pinned-rollback container rehearsal before adopting the newer adapter.
-4. In production, replace Kiln through the standard WordPress plugin updater or verified ZIP upload.
+4. Use the host's approved update procedure. On a hardened site with file modifications disabled, an administrator controls the verified filesystem deployment; do not relax the setting to use the dashboard updater.
 5. If the plugin behaves unexpectedly, deactivate it, restore the prior verified Kiln ZIP, and remove/revoke the affected client credential. Kiln does not perform automatic rollback.
 
 MCP tool grants and WordPress policy remain WordPress-controlled; never treat a successful status view as authorization for a tool effect.

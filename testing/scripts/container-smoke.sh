@@ -979,4 +979,304 @@ if ( false !== strpos( strtolower( $html ), "password" ) || false !== strpos( st
 }
 '
 
+# Exercise all theme effects as two real unprivileged users.  Author can reach
+# MCP but has no theme-management capabilities; subscriber cannot even connect.
+# A real matching approval proves capability denial happens before consumption.
+wp eval --allow-root --path="$wp_path" --user=kiln-admin '
+$store = new \KilnMcp\Infrastructure\WordPress\ThemeApprovalStore();
+$admin_id = get_current_user_id();
+$active = wp_get_theme()->get_stylesheet();
+$target = "kiln-mcp-theme-alternate";
+$theme = wp_get_theme($target);
+if (!$admin_id || !$theme->exists() || $active === $target) {
+    throw new RuntimeException("M13 role-denial fixture unavailable.");
+}
+$identity = hash("sha256", (string) $theme->get("Version"));
+$before_themes = array_keys(wp_get_themes());
+sort($before_themes);
+$cases = array(
+    "activate" => "kiln/activate-theme",
+    "rollback" => "kiln/rollback-theme",
+    "install_uploaded_zip" => "kiln/install-uploaded-theme",
+    "install_wordpress_org" => "kiln/install-wordpress-org-theme",
+    "update" => "kiln/update-theme",
+);
+foreach ($cases as $action => $ability_name) {
+    wp_set_current_user($admin_id);
+    $token = $store->issue($action, $target, $identity, $active);
+    $input = array(
+        "target" => $target,
+        "identity" => $identity,
+        "expected_active_stylesheet" => $active,
+        "approval_token" => $token,
+    );
+    if ("install_uploaded_zip" === $action) {
+        $input["artifact_id"] = str_repeat("a", 32);
+    }
+    \KilnMcp\Capability\ThemeManagement\ThemeRequest::from_input($action, $input);
+    $ability = wp_get_ability($ability_name);
+    if (null === $ability) {
+        throw new RuntimeException("M13 theme effect missing.");
+    }
+    foreach (array("kiln-subscriber", "kiln-author") as $login) {
+        $user = get_user_by("login", $login);
+        if (!$user) {
+            throw new RuntimeException("M13 role-denial user missing.");
+        }
+        wp_set_current_user((int) $user->ID);
+        $permission = $ability->check_permissions($input);
+        if (!is_wp_error($permission) || "kiln_theme_denied" !== $permission->get_error_code()) {
+            throw new RuntimeException("M13 theme permission callback did not deny the unprivileged role.");
+        }
+        $result = $ability->execute($input);
+        if (!is_wp_error($result) || "ability_invalid_permissions" !== $result->get_error_code()) {
+            throw new RuntimeException("M13 ability did not deny the unprivileged role.");
+        }
+    }
+    wp_set_current_user($admin_id);
+    if (!$store->consume($action, $target, $identity, $active, $token)) {
+        throw new RuntimeException("M13 role denial consumed an unused approval.");
+    }
+}
+$after_themes = array_keys(wp_get_themes());
+sort($after_themes);
+if ($before_themes !== $after_themes || $active !== wp_get_theme()->get_stylesheet()) {
+    throw new RuntimeException("M13 role denial changed installed or active themes.");
+}
+echo "M13 subscriber and author theme-effect denial checks passed.\n";
+'
+
+# Boot a separate WordPress process with the production-style read-only profile.
+wp --require=/opt/kiln/scripts/readonly-preload.php eval --allow-root --path="$wp_path" --user=kiln-admin '
+foreach ( array(
+    "kiln/activate-theme", "kiln/rollback-theme", "kiln/install-uploaded-theme",
+    "kiln/install-wordpress-org-theme", "kiln/update-theme", "kiln/create-category",
+    "kiln/create-tag", "kiln/create-post-draft", "kiln/update-post-draft",
+    "kiln/create-page-draft", "kiln/update-page-draft", "kiln/publish-post",
+    "kiln/schedule-post-publication", "kiln/trash-post", "kiln/restore-post",
+    "kiln-ext/fixture--facts"
+) as $name ) {
+    if ( null !== wp_get_ability( $name ) ) {
+        fwrite( STDERR, "Read-only profile registered a write or extension ability.\\n" );
+        exit( 1 );
+    }
+}
+foreach ( array( "kiln/list-installed-themes", "kiln/list-categories", "kiln/read-post" ) as $name ) {
+    if ( null === wp_get_ability( $name ) ) {
+        fwrite( STDERR, "Read-only profile omitted a required discovery ability.\\n" );
+        exit( 1 );
+    }
+}
+'
+
+# A second database session excludes every Kiln theme effect without consuming work.
+wp eval --allow-root --path="$wp_path" --user=kiln-admin '
+global $wpdb;
+$other = new wpdb(DB_USER, DB_PASSWORD, DB_NAME, DB_HOST);
+$key = \KilnMcp\Infrastructure\WordPress\ThemeEffectLock::lock_name();
+if (!is_string($key) || "1" !== (string) $other->get_var($other->prepare("SELECT GET_LOCK(%s, 0)", $key))) {
+    throw new RuntimeException("M13 second database connection did not acquire the effect lock.");
+}
+try {
+    $audit = new \KilnMcp\Infrastructure\WordPress\AuditReceiptStore();
+    $approvals = new \KilnMcp\Infrastructure\WordPress\ThemeApprovalStore();
+    $artifacts = new \KilnMcp\Infrastructure\WordPress\ThemeArtifactStore();
+    $checks = array(
+        array(new \KilnMcp\Infrastructure\WordPress\ThemeActivationRegistrar($audit, $approvals), "activate_theme"),
+        array(new \KilnMcp\Infrastructure\WordPress\ThemeRollbackRegistrar($audit, $approvals), "rollback_theme"),
+        array(new \KilnMcp\Infrastructure\WordPress\ThemeInstallRegistrar($audit, $approvals, $artifacts), "install_theme"),
+        array(new \KilnMcp\Infrastructure\WordPress\ThemeUpdateRegistrar($audit, $approvals), "update_theme"),
+        array(new \KilnMcp\Infrastructure\WordPress\ThemeWordPressOrgRegistrar($audit, $approvals), "install_theme")
+    );
+    foreach ($checks as list($registrar, $method)) {
+        $result = $registrar->$method(array());
+        if (!is_wp_error($result) || "kiln_theme_effect_failed" !== $result->get_error_code()) {
+            throw new RuntimeException("M13 effect was not refused under contention.");
+        }
+    }
+    $before = wp_get_theme()->get_stylesheet();
+    $target = "kiln-mcp-theme-alternate";
+    $identity = hash("sha256", (string) wp_get_theme($target)->get("Version"));
+    $token = $approvals->issue("activate", $target, $identity, $before);
+    $input = array("target"=>$target, "identity"=>$identity, "expected_active_stylesheet"=>$before, "approval_token"=>$token);
+    $activation = new \KilnMcp\Infrastructure\WordPress\ThemeActivationRegistrar($audit, $approvals);
+    if (!is_wp_error($activation->activate_theme($input)) || wp_get_theme()->get_stylesheet() !== $before) {
+        throw new RuntimeException("M13 contended activation changed the active theme.");
+    }
+} finally {
+    $other->get_var($other->prepare("SELECT RELEASE_LOCK(%s)", $key));
+}
+if (!$approvals->consume("activate", $target, $identity, $before, $token)) {
+    throw new RuntimeException("M13 contention consumed an unused approval.");
+}
+if ("1" !== (string) $other->get_var($other->prepare("SELECT GET_LOCK(%s, 0)", $key))) {
+    throw new RuntimeException("M13 disconnect fixture could not reacquire the lock.");
+}
+$other->close();
+if ("disconnected" !== \KilnMcp\Infrastructure\WordPress\ThemeEffectLock::run(static fn() => "disconnected")) {
+    throw new RuntimeException("M13 server did not release the lock on disconnect.");
+}
+$ran_nested = false;
+$result = \KilnMcp\Infrastructure\WordPress\ThemeEffectLock::run(static function () use (&$ran_nested) {
+    $nested = \KilnMcp\Infrastructure\WordPress\ThemeEffectLock::run(static function () use (&$ran_nested) { $ran_nested = true; });
+    return null === $nested ? "released" : "unexpected";
+});
+if ("released" !== $result || $ran_nested) {
+    throw new RuntimeException("M13 lock allowed a reentrant effect.");
+}
+try {
+    \KilnMcp\Infrastructure\WordPress\ThemeEffectLock::run(static function () { throw new RuntimeException("fixture"); });
+} catch (RuntimeException $error) {
+    if ("fixture" !== $error->getMessage()) { throw $error; }
+}
+if ("ok" !== \KilnMcp\Infrastructure\WordPress\ThemeEffectLock::run(static fn() => "ok")) {
+    throw new RuntimeException("M13 lock was not released after an exception.");
+}
+'
+
+# Exercise actual approval-bound activation and immediate rollback in WordPress.
+wp eval --allow-root --path="$wp_path" --user=kiln-admin '
+/* Only the disposable runner remaps the host-visible URL to the actual web container. */
+add_filter("pre_http_request", static function ($pre, $args, $url) {
+    if (!str_starts_with($url, home_url("/") . "?kiln_theme_probe=")) {
+        return $pre;
+    }
+    if (!empty($GLOBALS["kiln_m13_external_change"])) {
+        unset($GLOBALS["kiln_m13_external_change"]);
+        switch_theme("kiln-mcp-theme-third");
+    }
+    $parts = wp_parse_url($url);
+    $args["headers"]["Host"] = $parts["host"] . ":" . $parts["port"];
+    return wp_remote_get("http://wordpress/?" . $parts["query"], $args);
+}, 10, 3);
+$before = wp_get_theme()->get_stylesheet();
+$target = "kiln-mcp-theme-alternate";
+$theme = wp_get_theme($target);
+$activation = wp_get_ability("kiln/activate-theme");
+$rollback = wp_get_ability("kiln/rollback-theme");
+if (!$theme->exists() || null === $activation || null === $rollback || $before === $target) {
+    fwrite(STDERR, "M13 activation fixtures unavailable.\\n"); exit(1);
+}
+$store = new \KilnMcp\Infrastructure\WordPress\ThemeApprovalStore();
+$identity = hash("sha256", (string) $theme->get("Version"));
+$token = $store->issue("activate", $target, $identity, $before);
+$input = array("target"=>$target, "identity"=>$identity, "expected_active_stylesheet"=>$before, "approval_token"=>$token);
+$wrong = $input;
+$wrong["identity"] = str_repeat("0", 64);
+if (!is_wp_error($activation->execute($wrong)) || wp_get_theme()->get_stylesheet() !== $before) {
+    fwrite(STDERR, "M13 accepted mismatched activation.\\n"); exit(1);
+}
+$result = $activation->execute($input);
+if (is_wp_error($result) || wp_get_theme()->get_stylesheet() !== $target || !is_wp_error($activation->execute($input))) {
+    fwrite(STDERR, "M13 activation or replay check failed.\\n"); exit(1);
+}
+$prior = wp_get_theme($before);
+$identity = hash("sha256", (string) $prior->get("Version"));
+$token = $store->issue("rollback", $before, $identity, $target);
+$input = array("target"=>$before, "identity"=>$identity, "expected_active_stylesheet"=>$target, "approval_token"=>$token);
+$result = $rollback->execute($input);
+if (is_wp_error($result) || wp_get_theme()->get_stylesheet() !== $before || !is_wp_error($rollback->execute($input))) {
+    fwrite(STDERR, "M13 rollback or replay check failed.\\n"); exit(1);
+}
+/* The actual web container returns 503 for this target until the test option is cleared. */
+update_option("kiln_m13_fixture_fail_theme", $target, false);
+try {
+    $identity = hash("sha256", (string) $theme->get("Version"));
+    $token = $store->issue("activate", $target, $identity, $before);
+    $input = array("target"=>$target, "identity"=>$identity, "expected_active_stylesheet"=>$before, "approval_token"=>$token);
+    $result = $activation->execute($input);
+    if (!is_wp_error($result) || $result->get_error_code() !== "kiln_theme_effect_failed"
+        || wp_get_theme()->get_stylesheet() !== $before || get_option("kiln_mcp_theme_rollback", false)
+        || !is_wp_error($activation->execute($input))) {
+        throw new RuntimeException("M13 failed frontend did not recover the prior theme or consume approval.");
+    }
+} finally {
+    delete_option("kiln_m13_fixture_fail_theme");
+}
+/* Incomplete, oversized, and fatal frontends must not pass as healthy. */
+update_option("kiln_m13_fixture_fail_theme", $target, false);
+try {
+  foreach (array("fatal", "footer_fatal", "no_footer", "oversized") as $mode) {
+    update_option("kiln_m13_fixture_fail_mode", $mode, false);
+    $identity = hash("sha256", (string) $theme->get("Version"));
+    $token = $store->issue("activate", $target, $identity, $before);
+    $input = array("target"=>$target, "identity"=>$identity, "expected_active_stylesheet"=>$before, "approval_token"=>$token);
+    $result = $activation->execute($input);
+    if (!is_wp_error($result) || $result->get_error_code() !== "kiln_theme_effect_failed"
+        || wp_get_theme()->get_stylesheet() !== $before || get_option("kiln_mcp_theme_rollback", false)
+        || !is_wp_error($activation->execute($input))) {
+        throw new RuntimeException("M13 unhealthy frontend did not recover the prior theme.");
+    }
+  }
+} finally {
+    delete_option("kiln_m13_fixture_fail_theme");
+    delete_option("kiln_m13_fixture_fail_mode");
+}
+/* Simulate a different administrator changing the active theme during a probe. */
+$GLOBALS["kiln_m13_external_change"] = true;
+try {
+    $identity = hash("sha256", (string) $theme->get("Version"));
+    $token = $store->issue("activate", $target, $identity, $before);
+    $input = array("target"=>$target, "identity"=>$identity, "expected_active_stylesheet"=>$before, "approval_token"=>$token);
+    $result = $activation->execute($input);
+    if (!is_wp_error($result) || "kiln_theme_recovery_failed" !== $result->get_error_code()
+        || wp_get_theme()->get_stylesheet() !== "kiln-mcp-theme-third"
+        || get_option("kiln_mcp_theme_rollback", false)) {
+        throw new RuntimeException("M13 recovery overwrote an independently changed theme.");
+    }
+} finally {
+    unset($GLOBALS["kiln_m13_external_change"]);
+    switch_theme($before);
+}
+'
+
+# Verify that failed rollback preserves the currently healthy theme and the prior record.
+wp eval --allow-root --path="$wp_path" --user=kiln-admin '
+add_filter("pre_http_request", static function ($pre, $args, $url) {
+    if (!str_starts_with($url, home_url("/") . "?kiln_theme_probe=")) {
+        return $pre;
+    }
+    $parts = wp_parse_url($url);
+    $args["headers"]["Host"] = $parts["host"] . ":" . $parts["port"];
+    return wp_remote_get("http://wordpress/?" . $parts["query"], $args);
+}, 10, 3);
+$before = wp_get_theme()->get_stylesheet();
+$target = "kiln-mcp-theme-alternate";
+$store = new \KilnMcp\Infrastructure\WordPress\ThemeApprovalStore();
+$activate = wp_get_ability("kiln/activate-theme");
+$rollback = wp_get_ability("kiln/rollback-theme");
+$identity = hash("sha256", (string) wp_get_theme($target)->get("Version"));
+$token = $store->issue("activate", $target, $identity, $before);
+$input = array("target"=>$target, "identity"=>$identity, "expected_active_stylesheet"=>$before, "approval_token"=>$token);
+if (is_wp_error($activate->execute($input))) {
+    throw new RuntimeException("M13 failed-rollback fixture could not activate.");
+}
+$identity = hash("sha256", (string) wp_get_theme($before)->get("Version"));
+$token = $store->issue("rollback", $before, $identity, $target);
+$input = array("target"=>$before, "identity"=>$identity, "expected_active_stylesheet"=>$target, "approval_token"=>$token);
+update_option("kiln_m13_fixture_fail_theme", $before, false);
+try {
+    $result = $rollback->execute($input);
+    $record = get_option("kiln_mcp_theme_rollback", false);
+    if (!is_wp_error($result) || $result->get_error_code() !== "kiln_theme_effect_failed"
+        || wp_get_theme()->get_stylesheet() !== $target
+        || $record !== array("previous"=>$before, "active"=>$target)
+        || !is_wp_error($rollback->execute($input))) {
+        throw new RuntimeException("M13 failed rollback did not preserve the healthy theme and rollback record.");
+    }
+} finally {
+    delete_option("kiln_m13_fixture_fail_theme");
+}
+$input["approval_token"] = $store->issue("rollback", $before, $identity, $target);
+if (is_wp_error($rollback->execute($input)) || wp_get_theme()->get_stylesheet() !== $before
+    || get_option("kiln_mcp_theme_rollback", false)) {
+    throw new RuntimeException("M13 fresh rollback after recovery failed.");
+}
+'
+
+sh /opt/kiln/scripts/theme-upload-smoke.sh
+
+# Inspect the shared WordPress installation independently of the HTTP response.
+wp theme is-installed kiln-upload-fixture --allow-root --path="$wp_path"
+
 echo "Container smoke checks passed."
