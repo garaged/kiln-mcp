@@ -113,7 +113,18 @@ final class ThemeUpdateRegistrar {
 			return $permission;
 		}
 
+		try {
+			if ( ! ThemeUpgraderLoader::load() ) {
+				return $this->deny( 'upgrader_unavailable', 'kiln_theme_effect_failed' );
+			}
+		} catch ( \Throwable ) {
+			return $this->deny( 'upgrader_exception', 'kiln_theme_effect_failed' );
+		}
+
 		$request = ThemeRequest::from_input( ThemeAction::UPDATE, $input );
+		if ( 'direct' === get_filesystem_method() && self::local_backup_collides( $request->target ) ) {
+			return $this->deny( 'existing_theme_backup', 'kiln_theme_effect_failed' );
+		}
 		$before  = wp_get_theme()->get_stylesheet();
 		$update  = wp_get_theme( $request->target )->exists() ? self::available_update( $request->target ) : null;
 		if ( null === $update
@@ -127,14 +138,6 @@ final class ThemeUpdateRegistrar {
 				$request->approval_token
 			) ) {
 			return $this->deny( 'approval_or_state_unavailable', 'kiln_theme_approval_unavailable' );
-		}
-
-		try {
-			if ( ! ThemeUpgraderLoader::load() ) {
-				return $this->deny( 'upgrader_unavailable', 'kiln_theme_effect_failed' );
-			}
-		} catch ( \Throwable ) {
-			return $this->deny( 'upgrader_exception', 'kiln_theme_effect_failed' );
 		}
 
 		$guard = static function ( mixed $reply, string $package ) use ( $update ): mixed {
@@ -163,6 +166,34 @@ final class ThemeUpdateRegistrar {
 			'stylesheet' => $request->target,
 			'identity'   => $request->identity,
 		);
+	}
+
+	/**
+	 * Refuses an existing local native backup or unsafe backup directory entry.
+	 *
+	 * The caller has already validated the stylesheet and holds Kiln's effect
+	 * lock. WordPress or other plugins do not participate in that lock.
+	 *
+	 * @param string $stylesheet Validated installed theme stylesheet.
+	 * @return bool Whether direct filesystem update must be refused.
+	 */
+	private static function local_backup_collides( string $stylesheet ): bool {
+		$content = defined( 'WP_CONTENT_DIR' ) ? constant( 'WP_CONTENT_DIR' ) : null;
+		if ( ! is_string( $content ) || '' === $content ) {
+			return true;
+		}
+
+		$path = rtrim( $content, '/' );
+		foreach ( array( 'upgrade-temp-backup', 'themes' ) as $part ) {
+			$path .= '/' . $part;
+			clearstatcache( true, $path );
+			if ( is_link( $path ) || ( file_exists( $path ) && ! is_dir( $path ) ) ) {
+				return true;
+			}
+		}
+		$path .= '/' . $stylesheet;
+		clearstatcache( true, $path );
+		return is_link( $path ) || file_exists( $path );
 	}
 
 	/**

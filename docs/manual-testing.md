@@ -250,6 +250,13 @@ Automated request-contract tests verify that a ZIP installation request refuses
 null, non-string, malformed, and missing artifact IDs. This boundary check does
 not implement or manually validate the M14 update action.
 
+## Native backup collision regression
+
+In a disposable WordPress environment, container CI creates a same-theme native
+temporary backup before an approved official catalog update. The update must be
+refused without consuming the approval or changing the backup. This direct
+filesystem regression does not establish SSH/FTP behavior or M14 recovery.
+
 ## M14 installed theme content identity
 
 In a disposable site, open **Tools → Kiln theme approvals**, enter an installed

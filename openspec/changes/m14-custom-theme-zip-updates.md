@@ -28,6 +28,11 @@ content fingerprint of an installed local theme. This is an observation and
 must be recomputed under the effect locks before approval consumption; it is
 not a backup, an approval, or evidence that an update has completed.
 
+The existing official catalog updater now refuses a preexisting same-theme
+native backup on the direct filesystem before approval consumption. This
+protects that existing path, but does not implement the separate M14 ZIP update,
+private recovery, or protection against noncooperating filesystem changes.
+
 ## Native API investigation
 
 WordPress's `Theme_Upgrader::install(... overwrite_package=true)` is not

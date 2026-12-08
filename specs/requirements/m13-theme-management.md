@@ -89,3 +89,12 @@ for official test dependencies shall be separate from the internal runtime
 network. No production site or backup is admitted. The fixture is not evidence
 that any particular production server, reverse proxy, alias, certificate,
 database topology, or deployment procedure is correctly configured.
+
+## Existing native backups during catalog updates
+
+Before consuming an official catalog update approval on the direct filesystem
+transport, Kiln shall refuse a same-theme native temporary backup, a symbolic
+link in its backup path, or a non-directory parent entry. Refusal shall preserve
+the approval and preexisting backup. This is a point-in-time local check under
+the Kiln effect lock; WordPress and other software do not acquire that lock,
+and the check does not establish the safety of SSH/FTP transports.

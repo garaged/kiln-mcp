@@ -222,6 +222,32 @@ add_action( 'admin_post_kiln_test_catalog', static function () {
 	if ( ! is_wp_error( $update->execute( $wrong ) ) || '1.0.0' !== wp_get_theme( $slug )->get( 'Version' ) ) {
 		wp_die( 'CATALOG_WRONG_UPDATE_ACCEPTED' );
 	}
+	/* An unrelated native backup must survive a refused direct update. */
+	$backup = WP_CONTENT_DIR . '/upgrade-temp-backup/themes/' . $slug;
+	if ( file_exists( $backup ) || is_link( $backup ) || ! wp_mkdir_p( $backup )
+		|| false === file_put_contents( $backup . '/unrelated-marker.txt', 'keep this backup' ) ) {
+		wp_die( 'CATALOG_BACKUP_FIXTURE_FAILED' );
+	}
+	try {
+		$blocked = $update->execute( $input );
+		$records = get_option( 'kiln_mcp_theme_approvals', array() );
+		$approval_preserved = false;
+		foreach ( is_array( $records ) ? $records : array() as $record ) {
+			if ( is_array( $record ) && hash( 'sha256', $token ) === ( $record['token_hash'] ?? null )
+				&& null === ( $record['consumed_at'] ?? null ) ) {
+				$approval_preserved = true;
+			}
+		}
+		if ( ! is_wp_error( $blocked ) || ! $approval_preserved
+			|| 'keep this backup' !== file_get_contents( $backup . '/unrelated-marker.txt' )
+			|| '1.0.0' !== wp_get_theme( $slug )->get( 'Version' )
+			|| str_contains( wp_json_encode( $blocked ), $backup ) ) {
+			wp_die( 'CATALOG_BACKUP_COLLISION_ACCEPTED' );
+		}
+	} finally {
+		unlink( $backup . '/unrelated-marker.txt' );
+		rmdir( $backup );
+	}
 	/* The native upgrader package changes after Kiln has validated the transient. */
 	$change_package = static function ( $options ) use ( $package_url ) {
 		$options['package'] = $package_url( '9.9.9' );
