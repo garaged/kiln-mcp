@@ -39,6 +39,28 @@ not restrict WordPress or other plugins; read operations may write audit
 metadata. Validate any installation method with file modifications disallowed;
 WP-CLI must not be assumed to bypass that setting.
 
+## Future production theme-management decision
+
+The synthetic writable M13 workflow and this server's initial read-only
+profile have different trust boundaries. A future design must choose how a
+specific approved theme change crosses that boundary; the following options
+are candidates for review, not implemented or authorized procedures.
+
+| Approach | Value | Main tradeoff |
+| --- | --- | --- |
+| Administrator deploys a separately reviewed theme package | Retains root-controlled code and existing WordPress restrictions | Does not provide unattended MCP installation or updates |
+| Time-limited operator-controlled maintenance window | Could use WordPress-native theme operations during a bounded window | Temporarily weakens file-modification restrictions; other code and concurrent requests may share the window |
+| Narrow privileged deployment companion | Could retain read-only web-worker ownership while admitting selected reviewed effects | Requires a new authenticated, allow-listed interface, package provenance, isolation, audit and recovery design |
+
+Any proposed write-capable design must preserve the one-time approval and
+exact-identity binding, address who can start and stop a change, prevent
+arbitrary code/filesystem/shell execution, handle partial failures and
+concurrent changes, and demonstrate recovery in disposable staging. It must
+also determine how frontend health and rollback work with the chosen
+permissions. Existing M13 tests do not establish any of those new boundaries
+on this server. Rehearsal or selection of an option does not authorize a
+production change.
+
 ## Preconditions
 
 1. Kiln's release candidate is tagged, CI-green, checksummed, and accepted
