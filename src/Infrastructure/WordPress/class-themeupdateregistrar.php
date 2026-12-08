@@ -122,21 +122,23 @@ final class ThemeUpdateRegistrar {
 		}
 
 		$request = ThemeRequest::from_input( ThemeAction::UPDATE, $input );
-		if ( 'direct' === get_filesystem_method() && self::local_backup_collides( $request->target ) ) {
-			return $this->deny( 'existing_theme_backup', 'kiln_theme_effect_failed' );
-		}
 		$before  = wp_get_theme()->get_stylesheet();
 		$update  = wp_get_theme( $request->target )->exists() ? self::available_update( $request->target ) : null;
 		if ( null === $update
 			|| ! hash_equals( $update['identity'], $request->identity )
-			|| ! hash_equals( $before, $request->expected_active_stylesheet )
-			|| ! $this->approval_store->consume(
-				ThemeAction::UPDATE,
-				$request->target,
-				$request->identity,
-				$before,
-				$request->approval_token
-			) ) {
+			|| ! hash_equals( $before, $request->expected_active_stylesheet ) ) {
+			return $this->deny( 'approval_or_state_unavailable', 'kiln_theme_approval_unavailable' );
+		}
+		if ( 'direct' === get_filesystem_method() && self::local_backup_collides( $request->target ) ) {
+			return $this->deny( 'existing_theme_backup', 'kiln_theme_effect_failed' );
+		}
+		if ( ! $this->approval_store->consume(
+			ThemeAction::UPDATE,
+			$request->target,
+			$request->identity,
+			$before,
+			$request->approval_token
+		) ) {
 			return $this->deny( 'approval_or_state_unavailable', 'kiln_theme_approval_unavailable' );
 		}
 
