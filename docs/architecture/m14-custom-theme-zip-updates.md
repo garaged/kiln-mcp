@@ -53,3 +53,24 @@ A disposable container characterization test exercises a local ZIP upgrade,
 confirms the original file bytes are in the native temporary backup, then
 restores and checks the original bytes. This test alone does not validate the
 M14 ability, frontend checks, process interruption or production safety.
+
+## SSH and FTP investigation
+
+WordPress chooses among direct, SSH2 and FTP transports using its filesystem
+API; a selected method is not proof that the destination is writable. Its
+upgrader asks its skin for credentials, while its plugin REST controller can
+use already available credentials without prompting. These are viable native
+integration points, not a guarantee that this ZIP update's identity and
+recovery checks work over a remote filesystem. PHP-local paths and file
+operations do not necessarily refer to the same paths over SSH or FTP.
+
+A future transport fixture must use an isolated server and verify path
+resolution, stored-credential behavior, backup preservation, file identity,
+recovery, denied credentials and secret redaction. M14 initially validates the
+direct transport only. Never force a transport, collect credentials through
+MCP, or classify a transport as supported from method detection alone.
+
+References: [WordPress filesystem method](https://developer.wordpress.org/reference/functions/get_filesystem_method/),
+[upgrader filesystem connection](https://developer.wordpress.org/reference/classes/wp_upgrader/fs_connect/),
+[REST filesystem availability](https://developer.wordpress.org/reference/classes/wp_rest_plugins_controller/is_filesystem_available/),
+and [filesystem API](https://developer.wordpress.org/apis/filesystem/).
