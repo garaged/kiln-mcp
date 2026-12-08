@@ -30,6 +30,8 @@ services:
       WORDPRESS_DB_PASSWORD: kiln_test_password
       WORDPRESS_URL: https://kiln.test:18443
       MCP_ADAPTER_VERSION: "0.7.1"
+      KILN_BOOTSTRAP_DEFER_KILN: "1"
+      KILN_FPM_TEST_SHA: ${KILN_FPM_TEST_SHA:?candidate SHA required}
     depends_on:
       database:
         condition: service_healthy
@@ -37,13 +39,18 @@ services:
     command:
       - |
         sh /opt/kiln/scripts/bootstrap-wordpress.sh
-        wp plugin deactivate kiln-mcp-extension-fixture --allow-root --path=/var/www/html
-        rm -rf /var/www/html/wp-content/plugins/kiln-mcp-extension-fixture
+        wp plugin deactivate mcp-adapter --allow-root --path=/var/www/html
         rm -f /var/www/html/wp-content/mu-plugins/kiln-mcp-test-http-auth.php /var/www/html/wp-content/mu-plugins/kiln-m13-test-adapter.php
         cp /opt/kiln/fixtures/mu-plugins/kiln-hardened-tls-probe.php /var/www/html/wp-content/mu-plugins/
         sh /opt/kiln/scripts/hardened-profile-setup.sh
+        echo "$$KILN_FPM_TEST_SHA  /kiln-input/kiln-mcp.zip" | sha256sum -c -
+        php /opt/kiln/scripts/hardened-release-fixture.php install
+        wp plugin activate mcp-adapter kiln-mcp --allow-root --path=/var/www/html
+        wp plugin is-active mcp-adapter --allow-root --path=/var/www/html
+        wp plugin is-active kiln-mcp --allow-root --path=/var/www/html
     volumes:
       - wordpress_data:/var/www/html
+      - ${KILN_FPM_TEST_ZIP:?candidate ZIP required}:/kiln-input/kiln-mcp.zip:ro
     networks: [runtime, bootstrap_egress]
     restart: "no"
 
@@ -86,6 +93,7 @@ services:
     entrypoint: ["/bin/sh", "/opt/kiln/scripts/hardened-fpm-smoke.sh"]
     volumes:
       - wordpress_data:/var/www/html:ro
+      - ${KILN_FPM_TEST_ZIP:?candidate ZIP required}:/kiln-input/kiln-mcp.zip:ro
       - ${KILN_FPM_TEST_CERT:?test certificate required}:/var/www/html/wp-includes/certificates/ca-bundle.crt:ro
       - ${KILN_FPM_TEST_CERT:?test certificate required}:/certs/test-cert.pem:ro
     networks: [runtime]

@@ -33,15 +33,18 @@ mkdir -p "$wp_path/wp-content/mu-plugins"
 cp /opt/kiln/fixtures/mu-plugins/kiln-mcp-test-http-auth.php "$wp_path/wp-content/mu-plugins/"
 cp /opt/kiln/fixtures/mu-plugins/kiln-m13-test-adapter.php "$wp_path/wp-content/mu-plugins/"
 
-mkdir -p "$wp_path/wp-content/plugins/kiln-mcp"
-cp -a /opt/kiln/plugin/. "$wp_path/wp-content/plugins/kiln-mcp/"
-
-wp plugin activate kiln-mcp --allow-root --path="$wp_path"
-wp plugin is-active kiln-mcp --allow-root --path="$wp_path"
-
-cp -a /opt/kiln/fixtures/kiln-mcp-extension-fixture "$wp_path/wp-content/plugins/"
-wp plugin activate kiln-mcp-extension-fixture --allow-root --path="$wp_path"
-wp plugin is-active kiln-mcp-extension-fixture --allow-root --path="$wp_path"
+# The hardened release fixture installs the reviewed ZIP only after hardening.
+if [ "${KILN_BOOTSTRAP_DEFER_KILN:-0}" != 1 ]; then
+  mkdir -p "$wp_path/wp-content/plugins/kiln-mcp"
+  cp -a /opt/kiln/plugin/. "$wp_path/wp-content/plugins/kiln-mcp/"
+  
+  wp plugin activate kiln-mcp --allow-root --path="$wp_path"
+  wp plugin is-active kiln-mcp --allow-root --path="$wp_path"
+  
+  cp -a /opt/kiln/fixtures/kiln-mcp-extension-fixture "$wp_path/wp-content/plugins/"
+  wp plugin activate kiln-mcp-extension-fixture --allow-root --path="$wp_path"
+  wp plugin is-active kiln-mcp-extension-fixture --allow-root --path="$wp_path"
+fi
 
 wp user create kiln-subscriber kiln-subscriber@example.test --role=subscriber --user_pass=kiln_test_subscriber_password --allow-root --path="$wp_path"
 wp user create kiln-author kiln-author@example.test --role=author --user_pass=kiln_test_author_password --allow-root --path="$wp_path"

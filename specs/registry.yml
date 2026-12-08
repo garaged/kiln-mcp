@@ -485,4 +485,5 @@ requirements:
       - testing/scripts/hardened-fpm-test.sh
       - testing/scripts/hardened-fpm-smoke.sh
       - testing/scripts/hardened-fpm-probe.sh
+      - testing/scripts/hardened-release-fixture.php
       - .github/workflows/hardened-fpm.yml

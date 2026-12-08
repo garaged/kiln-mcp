@@ -78,3 +78,11 @@ Reject missing and extra fields without weakening approval bindings. Unit tests
 cover every effect action; authenticated MCP HTTP tests exercise reordered ZIP
 installation, changed identity and state, missing artifact, and an extra source
 field. They verify the denials preserve the approval before the native effect.
+
+## Packaged hardened-install rehearsal
+Build a fresh candidate ZIP inside the isolated test, inspect its archive and
+checksum, then install its validated runtime contents using a privileged
+fixture step after WordPress file modifications and web-worker code writes
+are disabled. Activate the adapter and Kiln and compare every installed file
+to the candidate before running the existing HTTPS/read-only checks. This
+fixture is not a production deployment tool or permission to deploy.
