@@ -285,12 +285,19 @@ add_action( 'admin_post_kiln_test_native_zip_recovery', static function () {
 			|| ! $zip->close() ) {
 			throw new RuntimeException();
 		}
+		// A native update can replace an unrelated same-target temporary backup.
+		// This sentinel is synthetic; M14 must refuse such a collision instead.
+		if ( ! wp_mkdir_p( $backup )
+			|| false === file_put_contents( $backup . '/unrelated-marker.txt', 'preserve me' ) ) {
+			throw new RuntimeException();
+		}
 		wp_clean_themes_cache();
 		$upgrader = new Theme_Upgrader( new Automatic_Upgrader_Skin() );
 		add_filter( 'pre_site_transient_update_themes', $offer, PHP_INT_MAX, 0 );
 		$updated = $upgrader->upgrade( $slug );
 		remove_filter( 'pre_site_transient_update_themes', $offer, PHP_INT_MAX );
 		if ( true !== $updated || ! is_file( $backup . '/style.css' )
+			|| file_exists( $backup . '/unrelated-marker.txt' )
 			|| $old_style !== file_get_contents( $backup . '/style.css' )
 			|| $new_style !== file_get_contents( $target . '/style.css' ) ) {
 			$status = 'NATIVE_ZIP_UPDATE_FAILED';
