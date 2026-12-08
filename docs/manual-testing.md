@@ -244,6 +244,12 @@ exercise its signed probe hooks; file modification prohibitions and ownership
 remain unchanged. This fixture does not validate production
 configuration, real certificates, server aliases or database topology.
 
+## M14 request contract regression
+
+Automated request-contract tests verify that a ZIP installation request refuses
+null, non-string, malformed, and missing artifact IDs. This boundary check does
+not implement or manually validate the M14 update action.
+
 ## M14 operator theme-file status
 
 In **Tools → Kiln MCP status**, inspect **Theme file access**. A read-only

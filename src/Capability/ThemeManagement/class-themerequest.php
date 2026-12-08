@@ -65,6 +65,7 @@ final class ThemeRequest {
 			|| ! is_string( $identity )
 			|| ! is_string( $active )
 			|| ! is_string( $token )
+			|| ( ThemeAction::INSTALL_UPLOADED_ZIP === $action && ! is_string( $artifact_id ) )
 			|| ( ! is_string( $artifact_id ) && null !== $artifact_id )
 			|| ! self::is_identifier( $target )
 			|| ! self::is_identifier( $active )

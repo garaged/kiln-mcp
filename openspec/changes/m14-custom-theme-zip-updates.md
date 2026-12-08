@@ -19,6 +19,10 @@ privileged server companion is not part of this change.
    verify the original on failure, or report a distinct recovery failure and
    preserve recovery evidence.
 
+The shared uploaded-ZIP request contract also refuses a null or malformed artifact
+identifier before the adapter can admit an effect. This is a hardening of the
+existing installation contract, not the M14 update implementation.
+
 ## Native API investigation
 
 WordPress's `Theme_Upgrader::install(... overwrite_package=true)` is not

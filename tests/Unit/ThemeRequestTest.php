@@ -91,6 +91,9 @@ final class ThemeRequestTest extends TestCase {
 			'filesystem path' => array( ThemeAction::ACTIVATE, array_merge( $valid, array( 'target' => '../theme' ) ) ),
 			'raw archive field' => array( ThemeAction::INSTALL_UPLOADED_ZIP, array_merge( $valid, array( 'archive' => 'base64' ) ) ),
 			'missing local artifact' => array( ThemeAction::INSTALL_UPLOADED_ZIP, $valid ),
+			'null local artifact' => array( ThemeAction::INSTALL_UPLOADED_ZIP, array_merge( $valid, array( 'artifact_id' => null ) ) ),
+			'integer local artifact' => array( ThemeAction::INSTALL_UPLOADED_ZIP, array_merge( $valid, array( 'artifact_id' => 123 ) ) ),
+			'malformed local artifact' => array( ThemeAction::INSTALL_UPLOADED_ZIP, array_merge( $valid, array( 'artifact_id' => 'not-an-artifact' ) ) ),
 			'extra field with reversed keys' => array( ThemeAction::ACTIVATE, array_reverse( array_merge( $valid, array( 'source' => 'https://example.invalid/' ) ), true ) ),
 			'missing field with reversed keys' => array( ThemeAction::ACTIVATE, array_reverse( array_diff_key( $valid, array( 'target' => true ) ), true ) ),
 		);
