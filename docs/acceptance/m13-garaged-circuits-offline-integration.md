@@ -159,3 +159,26 @@ frontend probe and rejected a TLS hostname mismatch.
 This is hosted Linux container evidence, not acceptance of the operator's
 actual server, certificate/proxy chain, aliases, MariaDB topology or approved
 deployment procedure. No production data was used.
+
+
+## Synthetic K3s candidate retest — operator-reported, 2026-12-08
+
+The operator built and verified the Kiln ZIP from source candidate
+`94d261b7c36cea05ddb0b1261ba17ba8383627d8`, SHA-256
+`bbd9fd2f499b386aa2afe3caf64c140ad2f88ff9145d376c3aa6630f92b40da4`,
+and verified that all 75 running plugin files matched it. The scanned Garaged
+Circuits ZIP matched SHA-256
+`e3279e29812be413de31c4814ab4da4e8e63158271ace01d1880f06d84111c0e`.
+The user reported successful ZIP installation, refusal of a repeated install,
+activation with a passing frontend probe, visual inspection of the homepage
+and a post, and rollback to `twentytwentyfive`. A repeated request can be
+refused for multiple reasons; this observation alone does not prove replay
+was the cause. Approval consumption is independently exercised by CI.
+
+The retained ZIP existed and four tested HTTP paths returned 404. Default-deny
+containment passed with its positive cross-Pod control. The operator then
+reported destruction of the namespace and disposable local state and verified
+both were absent. These are synthetic-only results; the complete startup log
+for this run was not supplied. They do not establish coverage of all routes,
+aliases, production TLS/proxy behavior or database topology. The theme ZIP was
+a reviewed PR artifact, not a tagged release.

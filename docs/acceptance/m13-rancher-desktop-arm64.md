@@ -2,7 +2,7 @@
 
 ## Status
 
-Pending manual acceptance.
+The operator-reported ARM64 container and synthetic K3s workflows passed for candidate `94d261b7c36cea05ddb0b1261ba17ba8383627d8`; see the recorded evidence below and the separate [integration record](m13-garaged-circuits-offline-integration.md). The complete manual checklist and target-specific production gates below remain separate; passing the synthetic workflow does not imply every item was manually exercised.
 
 ## Automated baseline
 
@@ -101,3 +101,15 @@ server with session-affine connections. It cannot prevent a WordPress admin or
 another plugin changing the theme between checks. If a database connection is
 lost or Kiln reports unverified recovery, inspect the actual active theme and
 site before any retry.
+
+## ARM64 candidate acceptance — operator-reported, 2026-12-08
+
+On Rancher Desktop with Docker context `rancher-desktop`, Linux ARM64 and
+Compose 5.3.1, the operator ran `make container-test` at source commit
+`94d261b7c36cea05ddb0b1261ba17ba8383627d8`. The multipart/catalog,
+container smoke and hardened read-only HTTP checks passed; the disposable
+Compose containers, network and volumes were removed. The container-built
+release ZIP passed archive inspection and checksum verification; its SHA-256
+is `bbd9fd2f499b386aa2afe3caf64c140ad2f88ff9145d376c3aa6630f92b40da4`.
+The separate K3s test compared all 75 running plugin files against that ZIP.
+This does not certify other builds, production, or every manual case below.
