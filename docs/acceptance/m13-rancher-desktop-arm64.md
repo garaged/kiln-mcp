@@ -129,7 +129,7 @@ execution of each effect.
 The same container suite submitted ZIPs containing traversal, a Unix symlink,
 an oversized member, high compression, an executable script, and obfuscated
 PHP to the actual admin upload form. Every fixture was refused without
-retention or revealing its member names or PHP match. Unit tests also cover
+reporting retention or revealing its member names or PHP match. Unit tests also cover
 the ZIP entry-count limit. These are automated fixture checks, not a claim
 that every item in the local administrator checklist was manually performed.
 [Live catalog CI run 48127509197](https://github.com/garaged/kiln-mcp/actions/runs/48127509197)
