@@ -69,3 +69,14 @@ or excessive depth. The identity shall include file paths and file contents
 and empty directory names, but expose no names, paths, or source. It is an
 observation, not an atomic snapshot or a recovery copy; independently changing
 files can invalidate it and it does not itself authorize an update.
+
+## REQ-M14-007 — non-mutating ZIP update preview
+
+A locally authenticated administrator may preview a binding for one installed
+theme and one retained, currently rescanned ZIP. The ZIP root shall match the
+target. The binding shall include the exact target, opaque artifact ID, archive
+SHA-256, installed content identity and active stylesheet, using a deterministic
+domain-separated encoding. Preview shall hold the artifact lock, disclose no
+paths or source, and change neither theme state nor approval records. It is a
+point-in-time observation, not an approval, recovery snapshot, or update.
+The eventual effect must revalidate all components under its effect locks.

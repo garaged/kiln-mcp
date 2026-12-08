@@ -33,6 +33,12 @@ native backup on the direct filesystem before approval consumption. This
 protects that existing path, but does not implement the separate M14 ZIP update,
 private recovery, or protection against noncooperating filesystem changes.
 
+The administrator page can also preview a domain-separated binding over a
+retained ZIP and the observed installed/active state. The preview rechecks the
+archive and target under the artifact lock, and never issues an approval or
+changes theme state. It is not sufficient authorization for an update: future
+approval issuance and execution must revalidate the binding under their locks.
+
 ## Native API investigation
 
 WordPress's `Theme_Upgrader::install(... overwrite_package=true)` is not

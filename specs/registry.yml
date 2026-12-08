@@ -506,3 +506,12 @@ requirements:
       - tests/Unit/InstalledThemeFingerprintTest.php
       - testing/scripts/theme-upload-smoke.sh
       - docs/manual-testing.md
+
+  - id: REQ-M14-007
+    source: specs/requirements/m14-custom-theme-zip-updates.md
+    validation:
+      - src/Capability/ThemeManagement/class-themezipupdatebinding.php
+      - src/Infrastructure/WordPress/class-themeapprovalpage.php
+      - tests/Unit/ThemeZipUpdateBindingTest.php
+      - testing/scripts/theme-upload-smoke.sh
+      - docs/manual-testing.md

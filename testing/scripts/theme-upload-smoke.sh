@@ -327,6 +327,34 @@ if ($store->consume(
 }
 '
 
+# Preview binds the retained ZIP and installed bytes without issuing approval.
+approvals_before="$(wp eval --allow-root --path=/var/www/html 'echo hash("sha256", serialize(get_option("kiln_mcp_theme_approvals", array())));')"
+curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -b "$work/cookies" \
+  --data-urlencode "_wpnonce=$nonce" --data-urlencode 'kiln_mcp_preview_zip_update=1' \
+  --data-urlencode 'kiln_mcp_preview_target=kiln-upload-fixture' \
+  --data-urlencode "kiln_mcp_preview_artifact=$artifact" --data-urlencode "kiln_mcp_preview_digest=$digest" \
+  "$base/wp-admin/tools.php?page=kiln-mcp-theme-approvals" -o "$work/update-preview"
+if ! grep -Eq 'ZIP update preview binding \(not an approval\): [a-f0-9]{64}' "$work/update-preview" \
+  || grep -q '/var/www/html/' "$work/update-preview"; then
+  echo "ZIP update preview did not return a redacted binding." >&2
+  exit 1
+fi
+approvals_after="$(wp eval --allow-root --path=/var/www/html 'echo hash("sha256", serialize(get_option("kiln_mcp_theme_approvals", array())));')"
+if [ "$approvals_before" != "$approvals_after" ]; then
+  echo "ZIP update preview changed approvals." >&2
+  exit 1
+fi
+curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -b "$work/cookies" \
+  --data-urlencode "_wpnonce=$nonce" --data-urlencode 'kiln_mcp_preview_zip_update=1' \
+  --data-urlencode 'kiln_mcp_preview_target=kiln-upload-fixture' \
+  --data-urlencode "kiln_mcp_preview_artifact=$artifact" --data-urlencode "kiln_mcp_preview_digest=$(printf '%064d' 0)" \
+  "$base/wp-admin/tools.php?page=kiln-mcp-theme-approvals" -o "$work/update-preview-invalid"
+if grep -q 'ZIP update preview binding (not an approval):' "$work/update-preview-invalid" \
+  || ! grep -q 'That ZIP update cannot be previewed' "$work/update-preview-invalid"; then
+  echo "ZIP update preview accepted an invalid digest." >&2
+  exit 1
+fi
+
 unset http_password token
 
 # Expire the retained fixture, then prove the next valid upload prunes its bytes.

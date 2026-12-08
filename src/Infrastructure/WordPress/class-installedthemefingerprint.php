@@ -18,6 +18,31 @@ final class InstalledThemeFingerprint {
 	private const MAX_DEPTH   = 32;
 
 	/**
+	 * Resolves one installed theme through WordPress and fingerprints its tree.
+	 *
+	 * @param string $stylesheet Bounded installed stylesheet.
+	 * @return string|null Content identity or refusal.
+	 */
+	public static function for_stylesheet( string $stylesheet ): ?string {
+		if ( 1 !== preg_match( '/\\A[a-z0-9][a-z0-9_-]{0,99}\\z/D', $stylesheet ) ) {
+			return null;
+		}
+		$theme = wp_get_theme( $stylesheet );
+		$root  = get_theme_root( $stylesheet );
+		if ( ! $theme->exists() || is_link( $root ) ) {
+			return null;
+		}
+		$root_path = realpath( $root );
+		$directory = $theme->get_stylesheet_directory();
+		$resolved  = realpath( $directory );
+		if ( false === $root_path || false === $resolved || is_link( $directory )
+			|| rtrim( $root_path, '/' ) . '/' . $stylesheet !== $resolved ) {
+			return null;
+		}
+		return self::calculate( $directory );
+	}
+
+	/**
 	 * Calculates a deterministic file-tree identity or refuses an unsafe tree.
 	 *
 	 * The caller supplies a trusted WordPress-resolved theme directory. This

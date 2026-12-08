@@ -257,6 +257,16 @@ temporary backup before an approved official catalog update. The update must be
 refused without consuming the approval or changing the backup. This direct
 filesystem regression does not establish SSH/FTP behavior or M14 recovery.
 
+## M14 ZIP update preview
+
+On a disposable site, retain a scanned ZIP whose root matches an installed
+fixture theme. In **Tools → Kiln theme approvals**, use **Preview ZIP update
+binding** with the stylesheet, artifact ID and digest. Confirm the page returns
+a binding and says it is not an approval. An incorrect digest, mismatched root,
+missing target, expired artifact, or unsafe theme tree must be refused. The
+preview changes neither the theme nor approval records; it does not update a
+package or establish recovery.
+
 ## M14 installed theme content identity
 
 In a disposable site, open **Tools → Kiln theme approvals**, enter an installed
