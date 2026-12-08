@@ -69,6 +69,45 @@ final class ThemeArchiveScannerTest extends TestCase {
 		self::assertSame( 'php_high_risk', ThemeArchiveScanner::rejection_reason( $archive ) );
 	}
 
+	public function test_it_refuses_a_unix_symlink_member(): void {
+		$path = $this->archive(
+			array(
+				'fixture-theme/style.css' => '/* Theme Name: Fixture */',
+				'fixture-theme/link.php' => 'target.php',
+			)
+		);
+		$archive = new ZipArchive();
+		self::assertTrue( $archive->open( $path ) );
+		self::assertTrue(
+			$archive->setExternalAttributesName( 'fixture-theme/link.php', ZipArchive::OPSYS_UNIX, 0120777 << 16 )
+		);
+		self::assertTrue( $archive->close() );
+
+		self::assertSame( 'archive_link', ThemeArchiveScanner::rejection_reason( $path ) );
+	}
+
+	public function test_it_refuses_an_oversized_member(): void {
+		$path = $this->archive( array( 'fixture-theme/large.txt' => str_repeat( 'x', 2097153 ) ) );
+
+		self::assertSame( 'archive_limit', ThemeArchiveScanner::rejection_reason( $path ) );
+	}
+
+	public function test_it_refuses_excessive_compression_ratio(): void {
+		$path = $this->archive( array( 'fixture-theme/repeated.txt' => str_repeat( 'x', 65536 ) ) );
+
+		self::assertSame( 'archive_expansion', ThemeArchiveScanner::rejection_reason( $path ) );
+	}
+
+	public function test_it_refuses_more_than_the_maximum_number_of_entries(): void {
+		$members = array();
+		for ( $i = 0; $i < 2001; ++$i ) {
+			$members[ 'fixture-theme/file-' . $i . '.txt' ] = 'x';
+		}
+		$path = $this->archive( $members );
+
+		self::assertSame( 'archive_limit', ThemeArchiveScanner::rejection_reason( $path ) );
+	}
+
 	/**
 	 * Creates one disposable ZIP fixture.
 	 *
