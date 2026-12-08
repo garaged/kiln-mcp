@@ -64,7 +64,9 @@ if ('install' === $mode) {
     if (file_exists($plugin_path) || is_link($plugin_path)) {
         throw new RuntimeException('Hardened release fixture refuses to replace a plugin.');
     }
-    $stage = '/tmp/kiln-release-' . bin2hex(random_bytes(12));
+    // Stage on the same disposable volume; cross-device directory renames fail.
+    // Nginx has not started, and this root-owned directory is private.
+    $stage = dirname($plugin_path) . '/.kiln-release-' . bin2hex(random_bytes(12));
     if (!mkdir($stage, 0700) || !$zip->extractTo($stage)
         || !rename($stage . '/kiln-mcp', $plugin_path) || !rmdir($stage)) {
         throw new RuntimeException('Hardened release fixture installation failed.');
