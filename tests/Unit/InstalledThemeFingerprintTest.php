@@ -21,6 +21,9 @@ final class InstalledThemeFingerprintTest extends TestCase {
 			\RecursiveIteratorIterator::CHILD_FIRST
 		);
 		foreach ( $iterator as $entry ) {
+			if ( ! $entry instanceof \SplFileInfo ) {
+				throw new \RuntimeException( 'Unexpected fixture entry.' );
+			}
 			if ( $entry->isDir() && ! $entry->isLink() ) {
 				rmdir( $entry->getPathname() );
 			} else {
@@ -39,13 +42,14 @@ final class InstalledThemeFingerprintTest extends TestCase {
 
 		file_put_contents( $this->directory . '/index.php', 'other' );
 		$changed = InstalledThemeFingerprint::calculate( $this->directory );
-		self::assertIsString( $changed );
+		self::assertMatchesRegularExpression( '/\A[a-f0-9]{64}\z/', (string) $changed );
 		self::assertNotSame( $before, $changed );
 
 		rename( $this->directory . '/index.php', $this->directory . '/other.php' );
-		self::assertNotSame( $changed, InstalledThemeFingerprint::calculate( $this->directory ) );
+		$renamed = InstalledThemeFingerprint::calculate( $this->directory );
+		self::assertNotSame( $changed, $renamed );
 		mkdir( $this->directory . '/empty' );
-		self::assertNotSame( $before, InstalledThemeFingerprint::calculate( $this->directory ) );
+		self::assertNotSame( $renamed, InstalledThemeFingerprint::calculate( $this->directory ) );
 	}
 
 	public function test_it_refuses_symbolic_and_hard_links(): void {

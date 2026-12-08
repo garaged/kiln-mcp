@@ -49,6 +49,9 @@ final class InstalledThemeFingerprint {
 				\RecursiveIteratorIterator::SELF_FIRST
 			);
 			foreach ( $iterator as $entry ) {
+				if ( ! $entry instanceof \SplFileInfo ) {
+					return null;
+				}
 				if ( self::MAX_ENTRIES <= count( $entries ) || self::MAX_DEPTH < $iterator->getDepth() ) {
 					return null;
 				}
