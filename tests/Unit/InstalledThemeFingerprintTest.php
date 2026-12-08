@@ -52,6 +52,31 @@ final class InstalledThemeFingerprintTest extends TestCase {
 		self::assertNotSame( $renamed, InstalledThemeFingerprint::calculate( $this->directory ) );
 	}
 
+	public function test_it_refuses_a_file_larger_than_the_total_limit(): void {
+		$handle = fopen( $this->directory . '/large', 'wb' );
+		self::assertIsResource( $handle );
+		self::assertTrue( ftruncate( $handle, 67108865 ) );
+		fclose( $handle );
+		self::assertNull( InstalledThemeFingerprint::calculate( $this->directory ) );
+	}
+
+	public function test_it_refuses_more_than_the_maximum_number_of_entries(): void {
+		for ( $index = 0; $index < 4097; ++$index ) {
+			touch( $this->directory . '/file-' . $index );
+		}
+		self::assertNull( InstalledThemeFingerprint::calculate( $this->directory ) );
+	}
+
+	public function test_it_refuses_a_linked_root_directory(): void {
+		$link = $this->directory . '-link';
+		symlink( $this->directory, $link );
+		try {
+			self::assertNull( InstalledThemeFingerprint::calculate( $link ) );
+		} finally {
+			unlink( $link );
+		}
+	}
+
 	public function test_it_refuses_symbolic_and_hard_links(): void {
 		file_put_contents( $this->directory . '/style.css', 'theme' );
 		symlink( 'style.css', $this->directory . '/symbolic' );
