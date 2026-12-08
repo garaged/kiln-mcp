@@ -254,6 +254,7 @@ add_action( 'admin_post_kiln_test_native_zip_recovery', static function () {
 	}
 	check_admin_referer( 'kiln_mcp_issue_theme_approval' );
 	require_once ABSPATH . 'wp-admin/includes/admin.php';
+	require_once ABSPATH . 'wp-admin/includes/class-wp-upgrader.php';
 	$slug = 'kiln-m14-native-fixture';
 	$root = get_theme_root();
 	$target = $root . '/' . $slug;
@@ -306,6 +307,7 @@ add_action( 'admin_post_kiln_test_native_zip_recovery', static function () {
 				? 'NATIVE_ZIP_RECOVERY_PASSED' : 'NATIVE_ZIP_RESTORE_FAILED';
 		}
 	} catch ( Throwable $error ) {
+		error_log( 'Disposable native ZIP fixture exception: ' . $error->getMessage() );
 		$status = 'NATIVE_ZIP_EXCEPTION';
 	} finally {
 		remove_filter( 'pre_site_transient_update_themes', $offer, PHP_INT_MAX );
