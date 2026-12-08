@@ -32,3 +32,9 @@ as an unavailable integration gate rather than replaced with a mock.
 Validate a production-like read-only deployment using disposable
 Nginx/PHP-FPM over verified HTTPS before considering any separate operator
 acceptance. No production configuration or credentials enter the fixture.
+
+## Client interoperability
+Clients may send the required fields of a theme effect in any JSON object
+order. The action-specific field set remains closed: missing or extra fields
+are refused, and reordering does not weaken the binding to the approved action,
+artifact identity, target, or site state.

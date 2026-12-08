@@ -44,6 +44,16 @@ The draft upload path requires `KILN_MCP_PRIVATE_ARTIFACT_DIR` to name an existi
 
 Real multipart upload, failure cleanup, storage limits and permission regression coverage passed in the disposable container suite. HTTP non-disclosure checks for fixed candidate paths are now included; verify their CI result at the acceptance head. A path outside the document root alone does not prove it is unreachable through a server alias or another service. Verify server mappings and temporary upload storage in the target environment. Do not use this draft workflow on production.
 
+## Reordered request regression
+
+The disposable container suite must accept the complete ZIP installation
+request when its JSON fields are reordered. It must reject changed digest,
+changed active theme, missing artifact and an extra source field before the
+native effect, and demonstrate that those denials do not consume the valid
+approval. Unit cases cover all five theme effects. Run these checks at the
+exact release-candidate source revision; the earlier Rancher Desktop and K3s
+acceptance of `43072d2` predates this runtime change.
+
 ## Local administrator flow
 
 Use only a disposable local WordPress site and an administrator account.
