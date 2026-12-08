@@ -7,6 +7,9 @@ ca=/certs/test-cert.pem
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
+# Compare every installed file against the mounted candidate archive.
+php /opt/kiln/scripts/hardened-release-fixture.php verify
+
 wp eval --allow-root --path="$wp_path" --user=kiln-admin '
 if (!defined("KILN_MCP_READ_ONLY") || true !== KILN_MCP_READ_ONLY || !DISALLOW_FILE_MODS || !DISALLOW_FILE_EDIT) {
     throw new RuntimeException("Hardened configuration was not active.");

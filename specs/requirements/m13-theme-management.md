@@ -89,3 +89,10 @@ for official test dependencies shall be separate from the internal runtime
 network. No production site or backup is admitted. The fixture is not evidence
 that any particular production server, reverse proxy, alias, certificate,
 database topology, or deployment procedure is correctly configured.
+
+The hardened fixture shall also build and inspect a disposable Kiln release ZIP,
+install its validated contents through a privileged synthetic-only filesystem
+step after `DISALLOW_FILE_MODS` and read-only code permissions are in place,
+activate the adapter and Kiln, and compare all installed runtime files with
+the exact candidate ZIP. It shall not accept production data or assert that
+the fixture procedure is approved for any actual server.
