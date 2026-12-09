@@ -265,6 +265,14 @@ Disposable WordPress tests cover locked request revalidation and lock contention
 as well as persisted one-time approval consumption,
 changed bindings and replay. The action is not yet exposed to administrators or registered as an effect.
 
+## M14 ZIP update approval
+
+In the ZIP update form, enter the same target, artifact ID and ZIP digest used
+to obtain a preview. Paste its binding in **Preview binding to approve** and
+select **Issue ZIP update approval**. Verify the notice includes a one-time
+token, installed identity and active stylesheet. An incorrect binding must be
+refused without issuing a token.
+
 ## M14 ZIP update preview
 
 On a disposable site, retain a scanned ZIP whose root matches an installed

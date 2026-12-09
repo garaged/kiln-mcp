@@ -112,7 +112,12 @@ final class ThemeApprovalPage {
 						<td><input id="kiln-mcp-preview-digest" name="kiln_mcp_preview_digest" required type="text" /></td>
 					</tr>
 				</table>
+				<p>
+					<label for="kiln-mcp-confirm-binding"><?php esc_html_e( 'Preview binding to approve', 'kiln-mcp' ); ?></label>
+					<input id="kiln-mcp-confirm-binding" name="kiln_mcp_confirm_binding" type="text" maxlength="64" />
+				</p>
 				<?php submit_button( __( 'Preview ZIP update binding', 'kiln-mcp' ), 'secondary', 'kiln_mcp_preview_zip_update' ); ?>
+				<?php submit_button( __( 'Issue ZIP update approval', 'kiln-mcp' ), 'secondary', 'kiln_mcp_issue_zip_update' ); ?>
 			</form>
 			<form method="post" enctype="multipart/form-data">
 				<?php wp_nonce_field( self::NONCE_ACTION ); ?>
@@ -167,6 +172,10 @@ final class ThemeApprovalPage {
 	 * @return array{type: string, message: string}|null Renderable page notice.
 	 */
 	private function handle_issue_request(): ?array {
+		if ( isset( $_POST['kiln_mcp_issue_zip_update'] ) ) {
+			return $this->issue_zip_update_approval();
+		}
+
 		if ( isset( $_POST['kiln_mcp_preview_zip_update'] ) ) {
 			return $this->preview_zip_update();
 		}
@@ -283,6 +292,62 @@ final class ThemeApprovalPage {
 			'type'    => 'success',
 			/* translators: %s: exact preview binding digest, not an approval token. */
 			'message' => sprintf( __( 'ZIP update preview binding (not an approval): %s', 'kiln-mcp' ), $result['binding'] ),
+		);
+	}
+
+	/**
+	 * Issues a one-time approval for the exact preview confirmed by the administrator.
+	 *
+	 * @return array{type: string, message: string} Redacted renderable notice.
+	 */
+	private function issue_zip_update_approval(): array {
+		check_admin_referer( self::NONCE_ACTION );
+		$target    = filter_input( INPUT_POST, 'kiln_mcp_preview_target', FILTER_UNSAFE_RAW );
+		$id        = filter_input( INPUT_POST, 'kiln_mcp_preview_artifact', FILTER_UNSAFE_RAW );
+		$digest    = filter_input( INPUT_POST, 'kiln_mcp_preview_digest', FILTER_UNSAFE_RAW );
+		$confirmed = filter_input( INPUT_POST, 'kiln_mcp_confirm_binding', FILTER_UNSAFE_RAW );
+		$notice    = null;
+		if ( current_user_can( 'update_themes' ) && wp_is_file_mod_allowed( 'capability_update_themes' )
+			&& is_string( $target ) && is_string( $id ) && is_string( $digest )
+			&& is_string( $confirmed ) && 1 === preg_match( '/\\A[a-f0-9]{64}\\z/D', $confirmed ) ) {
+			try {
+				$notice = ThemeEffectLock::run(
+					fn(): ?array => $this->artifact_store->with_lock(
+						fn(): ?array => $this->issue_zip_update_locked( $target, $id, $digest, $confirmed )
+					)
+				);
+			} catch ( \Throwable ) {
+				$notice = null;
+			}
+		}
+		return $notice ?? array(
+			'type'    => 'error',
+			'message' => __( 'ZIP update approval is unavailable. Check theme update permissions and obtain a fresh preview.', 'kiln-mcp' ),
+		);
+	}
+
+	/**
+	 * Revalidates the confirmed preview and issues an approval under both locks.
+	 *
+	 * @param string $target    Installed stylesheet.
+	 * @param string $id        Opaque artifact identifier.
+	 * @param string $digest    Expected ZIP digest.
+	 * @param string $confirmed Confirmed preview digest.
+	 * @return array{type: string, message: string}|null Token notice or refusal.
+	 */
+	private function issue_zip_update_locked( string $target, string $id, string $digest, string $confirmed ): ?array {
+		$state = ( new ThemeZipUpdatePreflight( $this->artifact_store ) )->inspect_locked( $target, $id, $digest );
+		if ( null === $state || ! hash_equals( $state['binding'], $confirmed )
+			|| ! current_user_can( 'update_themes' ) || ! current_user_can( 'edit_theme_options' )
+			|| ! wp_is_file_mod_allowed( 'capability_update_themes' ) ) {
+			return null;
+		}
+
+		$token = $this->approval_store->issue_zip_update( $target, $id, $digest, $state['installed_identity'], $state['active'] );
+		return array(
+			'type'    => 'success',
+			/* translators: 1: one-time approval token. 2: installed tree digest. 3: active stylesheet. */
+			'message' => sprintf( __( 'ZIP update approval token: %1$s. Installed identity: %2$s. Active stylesheet: %3$s.', 'kiln-mcp' ), $token, $state['installed_identity'], $state['active'] ),
 		);
 	}
 

@@ -409,6 +409,35 @@ if grep -q 'ZIP update preview binding (not an approval):' "$work/update-preview
   exit 1
 fi
 
+# Confirm the preview locally and verify the issued token matches persisted state.
+binding="$(sed -nE 's/.*ZIP update preview binding \(not an approval\): ([a-f0-9]{64}).*/\1/p' "$work/update-preview")"
+request_update_approval() {
+  curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -b "$work/cookies" \
+    --data-urlencode "_wpnonce=$nonce" --data-urlencode 'kiln_mcp_issue_zip_update=1' \
+    --data-urlencode 'kiln_mcp_preview_target=kiln-upload-fixture' \
+    --data-urlencode "kiln_mcp_preview_artifact=$artifact" --data-urlencode "kiln_mcp_preview_digest=$digest" \
+    --data-urlencode "kiln_mcp_confirm_binding=$1" \
+    "$base/wp-admin/tools.php?page=kiln-mcp-theme-approvals" -o "$2"
+}
+request_update_approval "$(printf '%064d' 0)" "$work/update-stale"
+grep -q 'ZIP update approval is unavailable' "$work/update-stale"
+request_update_approval "$binding" "$work/update-approval"
+update_token="$(sed -nE 's/.*ZIP update approval token: ([a-f0-9]{64}).*/\1/p' "$work/update-approval")"
+test -n "$update_token"
+KILN_ZIP_TOKEN="$update_token" KILN_ZIP_BINDING="$binding" wp eval --allow-root --path=/var/www/html '
+$records = get_option("kiln_mcp_theme_approvals", array());
+foreach ($records as $record) {
+    if (\KilnMcp\Capability\ThemeManagement\ThemeApproval::matches(
+        $record, "update_uploaded_zip", "kiln-upload-fixture",
+        getenv("KILN_ZIP_BINDING"), wp_get_theme()->get_stylesheet(), getenv("KILN_ZIP_TOKEN"), time()
+    )) {
+        return;
+    }
+}
+throw new RuntimeException("Missing exact administrator ZIP update approval.");
+'
+unset update_token
+
 # Validate exact request matching and lock contention against real WordPress.
 curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -b "$work/cookies" \
   --data-urlencode 'action=kiln_test_zip_preflight_request' --data-urlencode "_wpnonce=$nonce" \

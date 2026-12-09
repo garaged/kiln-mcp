@@ -37,8 +37,7 @@ The administrator page can also preview a domain-separated binding over a
 retained ZIP and the observed installed/active state. The preview rechecks the
 archive and target under the artifact lock, rechecks the active stylesheet,
 and never issues an approval or
-changes theme state. It is not sufficient authorization for an update: future
-approval issuance and execution must revalidate the binding under their locks.
+changes theme state. It is not sufficient authorization for an update: approval issuance and execution must revalidate the binding under their locks.
 
 The locked preflight can now compare a closed request against freshly observed
 artifact, installed-tree and active-theme identities. The caller must hold the
@@ -52,9 +51,9 @@ uses the same domain-separated digest as the preview. Unit tests check changed
 ZIP and installed-tree refusal. The existing approval store now supports exact
 ZIP-update issuance and consumption, tested against disposable WordPress
 options for changed bindings and replay. Callers remain responsible for
-revalidating the artifact and site state under locks. No administrator-facing
-M14 approval issuer or effect is registered;
-the contract alone does not make an update available.
+revalidating the artifact and site state under locks. The local administrator form issues approval only after reproducing the exact
+confirmed preview under the site and artifact locks. The ZIP update effect
+remains pending.
 
 ## Native API investigation
 

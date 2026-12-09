@@ -19,7 +19,8 @@ Require the current WordPress `update_themes` and `edit_theme_options`
 capabilities and an unexpired, unconsumed local administrator approval bound
 to the update action, exact stylesheet, exact ZIP bytes, installed-state
 identity and pre-action active stylesheet. Recheck capability, archive,
-target and state immediately before consuming approval and effect. A refused
+target and state immediately before consuming approval and effect. Approval issuance shall require a local nonce and a confirmed preview binding
+that still matches under the site and artifact locks. A refused
 precondition or lock contention shall not consume approval.
 
 ## REQ-M14-003 — bounded native update and recovery
