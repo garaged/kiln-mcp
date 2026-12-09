@@ -409,6 +409,16 @@ if grep -q 'ZIP update preview binding (not an approval):' "$work/update-preview
   exit 1
 fi
 
+# Simulate an external active-theme change between preflight observations.
+curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -b "$work/cookies" \
+  --data-urlencode 'action=kiln_test_zip_preflight_active_change' --data-urlencode "_wpnonce=$nonce" \
+  --data-urlencode "artifact=$artifact" --data-urlencode "digest=$digest" \
+  "$base/wp-admin/admin-post.php" -o "$work/update-preview-active-change"
+if ! grep -q 'PREFLIGHT_ACTIVE_CHANGE_REJECTED' "$work/update-preview-active-change"; then
+  echo "ZIP update preview did not refuse an observed active-theme change." >&2
+  exit 1
+fi
+
 unset http_password token
 
 # Expire the retained fixture, then prove the next valid upload prunes its bytes.

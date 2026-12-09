@@ -514,6 +514,7 @@ requirements:
       - src/Infrastructure/WordPress/class-themezipupdatepreflight.php
       - src/Infrastructure/WordPress/class-themeapprovalpage.php
       - tests/Unit/ThemeZipUpdateBindingTest.php
+      - testing/fixtures/mu-plugins/kiln-m13-test-adapter.php
       - testing/scripts/theme-upload-smoke.sh
       - docs/manual-testing.md
 

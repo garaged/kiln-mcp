@@ -279,6 +279,35 @@ add_action( 'admin_post_kiln_test_catalog', static function () {
 	wp_die( 'CATALOG_EFFECTS_PASSED' );
 } );
 
+/* The active-theme observation must not silently change during ZIP preflight. */
+add_action( 'admin_post_kiln_test_zip_preflight_active_change', static function () {
+	if ( ! current_user_can( 'manage_options' ) || ! current_user_can( 'edit_theme_options' ) ) {
+		wp_die( 'Denied', '', array( 'response' => 403 ) );
+	}
+	check_admin_referer( 'kiln_mcp_issue_theme_approval' );
+	$id = sanitize_text_field( wp_unslash( $_POST['artifact'] ?? '' ) );
+	$digest = sanitize_text_field( wp_unslash( $_POST['digest'] ?? '' ) );
+	$before = get_option( 'stylesheet' );
+	$reads = 0;
+	$filter = static function ( $value ) use ( &$reads ) {
+		++$reads;
+		return 1 === $reads ? $value : 'kiln-simulated-external-change';
+	};
+	add_filter( 'stylesheet', $filter, PHP_INT_MAX );
+	try {
+		$service = new \KilnMcp\Infrastructure\WordPress\ThemeZipUpdatePreflight(
+			new \KilnMcp\Infrastructure\WordPress\ThemeArtifactStore()
+		);
+		$result = $service->inspect( 'kiln-upload-fixture', $id, $digest );
+	} finally {
+		remove_filter( 'stylesheet', $filter, PHP_INT_MAX );
+	}
+	if ( null !== $result || 2 > $reads || $before !== get_option( 'stylesheet' ) ) {
+		wp_die( 'PREFLIGHT_ACTIVE_CHANGE_FAILED' );
+	}
+	wp_die( 'PREFLIGHT_ACTIVE_CHANGE_REJECTED' );
+} );
+
 /* Characterize WordPress's local ZIP update and temporary backup lifecycle. */
 add_action( 'admin_post_kiln_test_native_zip_recovery', static function () {
 	if ( ! current_user_can( 'manage_options' ) ) {
