@@ -39,6 +39,12 @@ archive and target under the artifact lock, and never issues an approval or
 changes theme state. It is not sufficient authorization for an update: future
 approval issuance and execution must revalidate the binding under their locks.
 
+The pure request contract now defines a distinct ZIP-update action and a closed
+request with both archive and installed-tree identities. Its approval binding
+uses the same domain-separated digest as the preview. Unit tests check changed
+ZIP and installed-tree refusal. No M14 approval issuer or effect is registered;
+the contract alone does not make an update available.
+
 ## Native API investigation
 
 WordPress's `Theme_Upgrader::install(... overwrite_package=true)` is not

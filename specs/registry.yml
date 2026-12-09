@@ -515,3 +515,18 @@ requirements:
       - tests/Unit/ThemeZipUpdateBindingTest.php
       - testing/scripts/theme-upload-smoke.sh
       - docs/manual-testing.md
+
+  - id: REQ-M14-001
+    source: specs/requirements/m14-custom-theme-zip-updates.md
+    validation:
+      - src/Capability/ThemeManagement/class-themeaction.php
+      - src/Capability/ThemeManagement/class-themerequest.php
+      - tests/Unit/ThemeRequestTest.php
+
+  - id: REQ-M14-002
+    source: specs/requirements/m14-custom-theme-zip-updates.md
+    validation:
+      - src/Capability/ThemeManagement/class-themezipupdatebinding.php
+      - src/Capability/ThemeManagement/class-themeapproval.php
+      - tests/Unit/ThemeApprovalTest.php
+      - tests/Unit/ThemeZipUpdateBindingTest.php

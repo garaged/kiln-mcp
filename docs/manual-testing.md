@@ -257,6 +257,12 @@ temporary backup before an approved official catalog update. The update must be
 refused without consuming the approval or changing the backup. This direct
 filesystem regression does not establish SSH/FTP behavior or M14 recovery.
 
+## M14 ZIP update request contract
+
+Automated tests cover the distinct ZIP update request, its exact field set,
+and refusal of changed ZIP and installed-tree identities in approval matching.
+The action is not yet exposed to administrators or registered as an effect.
+
 ## M14 ZIP update preview
 
 On a disposable site, retain a scanned ZIP whose root matches an installed

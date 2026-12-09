@@ -7,7 +7,10 @@ already installed stylesheet. Admit only a previously scanned local ZIP by
 opaque artifact ID and SHA-256, a bounded expected installed-state identity,
 an expected active stylesheet, and a one-time approval. Reject additional
 fields, paths, URLs, raw source and archives, missing targets, and packages
-whose single stylesheet root does not equal the target. Preserve the M13
+whose single stylesheet root does not equal the target. The closed request
+contains `target`, `artifact_id`, `identity` (the ZIP digest),
+`installed_identity`, `expected_active_stylesheet`, and `approval_token`.
+Preserve the M13
 new-install and WordPress.org contracts.
 
 ## REQ-M14-002 — authorization and exact binding
