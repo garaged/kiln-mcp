@@ -68,8 +68,9 @@ final class InstalledThemeFingerprint {
 		$files       = array();
 		$directories = array();
 		$root_length = strlen( $target ) + 1;
+		$file_count  = $archive->count();
 		try {
-			for ( $index = 0; $index < $archive->count(); ++$index ) {
+			for ( $index = 0; $index < $file_count; ++$index ) {
 				$name = $archive->getNameIndex( $index );
 				if ( false === $name || ! str_starts_with( $name, $target . '/' ) ) {
 					return null;
@@ -200,7 +201,7 @@ final class InstalledThemeFingerprint {
 	/**
 	 * Hashes a canonical list of tree entries independent of enumeration order.
 	 *
-	 * @param list<string> $entries Canonical directory and file entries.
+	 * @param string[] $entries Canonical directory and file entries.
 	 * @return string Deterministic content identity.
 	 */
 	private static function hash_entries( array $entries ): string {
