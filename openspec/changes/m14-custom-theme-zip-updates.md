@@ -35,7 +35,8 @@ private recovery, or protection against noncooperating filesystem changes.
 
 The administrator page can also preview a domain-separated binding over a
 retained ZIP and the observed installed/active state. The preview rechecks the
-archive and target under the artifact lock, and never issues an approval or
+archive and target under the artifact lock, rechecks the active stylesheet,
+and never issues an approval or
 changes theme state. It is not sufficient authorization for an update: future
 approval issuance and execution must revalidate the binding under their locks.
 

@@ -82,4 +82,5 @@ SHA-256, installed content identity and active stylesheet, using a deterministic
 domain-separated encoding. Preview shall hold the artifact lock, disclose no
 paths or source, and change neither theme state nor approval records. It is a
 point-in-time observation, not an approval, recovery snapshot, or update.
+The preview shall refuse if the active stylesheet changes during inspection.
 The eventual effect must revalidate all components under its effect locks.

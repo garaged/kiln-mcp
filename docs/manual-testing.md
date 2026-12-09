@@ -271,7 +271,8 @@ fixture theme. In **Tools → Kiln theme approvals**, use **Preview ZIP update
 binding** with the stylesheet, artifact ID and digest. Confirm the page returns
 a binding and says it is not an approval. An incorrect digest, mismatched root,
 missing target, expired artifact, or unsafe theme tree must be refused. The
-preview changes neither the theme nor approval records; it does not update a
+preview changes neither the theme nor approval records and refuses an observed
+active-theme change during inspection; it does not update a
 package or establish recovery.
 
 ## M14 installed theme content identity

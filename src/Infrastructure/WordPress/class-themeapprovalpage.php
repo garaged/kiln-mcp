@@ -10,8 +10,6 @@ declare(strict_types=1);
 namespace KilnMcp\Infrastructure\WordPress;
 
 use KilnMcp\Capability\ThemeManagement\ThemeAction;
-use KilnMcp\Capability\ThemeManagement\ThemeArchiveScanner;
-use KilnMcp\Capability\ThemeManagement\ThemeZipUpdateBinding;
 
 /**
  * Keeps M13 approval issuance outside the MCP transport.
@@ -268,32 +266,14 @@ final class ThemeApprovalPage {
 	 */
 	private function preview_zip_update(): array {
 		check_admin_referer( self::NONCE_ACTION );
-		$target  = filter_input( INPUT_POST, 'kiln_mcp_preview_target', FILTER_UNSAFE_RAW );
-		$id      = filter_input( INPUT_POST, 'kiln_mcp_preview_artifact', FILTER_UNSAFE_RAW );
-		$digest  = filter_input( INPUT_POST, 'kiln_mcp_preview_digest', FILTER_UNSAFE_RAW );
-		$active  = wp_get_theme()->get_stylesheet();
-		$binding = null;
-		if ( is_string( $target ) && is_string( $id ) && is_string( $digest )
-			&& 1 === preg_match( '/\\A[a-z0-9][a-z0-9_-]{0,99}\\z/D', $target )
-			&& 1 === preg_match( '/\\A[a-f0-9]{32}\\z/D', $id )
-			&& 1 === preg_match( '/\\A[a-f0-9]{64}\\z/D', $digest ) ) {
-			$binding = $this->artifact_store->with_lock(
-				function () use ( $target, $id, $digest, $active ): ?string {
-					$path      = $this->artifact_store->path_for( $id, $digest );
-					$installed = InstalledThemeFingerprint::for_stylesheet( $target );
-					if ( null === $path || null === $installed || null !== ThemeArchiveScanner::rejection_reason( $path )
-						|| ! ThemeArchiveScanner::matches_theme_target( $path, $target ) ) {
-						return null;
-					}
-					try {
-						return ThemeZipUpdateBinding::create( $target, $id, $digest, $installed, $active );
-					} catch ( \InvalidArgumentException ) {
-						return null;
-					}
-				}
-			);
+		$target = filter_input( INPUT_POST, 'kiln_mcp_preview_target', FILTER_UNSAFE_RAW );
+		$id     = filter_input( INPUT_POST, 'kiln_mcp_preview_artifact', FILTER_UNSAFE_RAW );
+		$digest = filter_input( INPUT_POST, 'kiln_mcp_preview_digest', FILTER_UNSAFE_RAW );
+		$result = null;
+		if ( is_string( $target ) && is_string( $id ) && is_string( $digest ) ) {
+			$result = ( new ThemeZipUpdatePreflight( $this->artifact_store ) )->inspect( $target, $id, $digest );
 		}
-		if ( ! is_string( $binding ) ) {
+		if ( null === $result ) {
 			return array(
 				'type'    => 'error',
 				'message' => __( 'That ZIP update cannot be previewed.', 'kiln-mcp' ),
@@ -302,7 +282,7 @@ final class ThemeApprovalPage {
 		return array(
 			'type'    => 'success',
 			/* translators: %s: exact preview binding digest, not an approval token. */
-			'message' => sprintf( __( 'ZIP update preview binding (not an approval): %s', 'kiln-mcp' ), $binding ),
+			'message' => sprintf( __( 'ZIP update preview binding (not an approval): %s', 'kiln-mcp' ), $result['binding'] ),
 		);
 	}
 
