@@ -261,7 +261,8 @@ filesystem regression does not establish SSH/FTP behavior or M14 recovery.
 
 Automated tests cover the distinct ZIP update request, its exact field set,
 and refusal of changed ZIP and installed-tree identities in approval matching.
-The action is not yet exposed to administrators or registered as an effect.
+Disposable WordPress tests also cover persisted one-time approval consumption,
+changed bindings and replay. The action is not yet exposed to administrators or registered as an effect.
 
 ## M14 ZIP update preview
 

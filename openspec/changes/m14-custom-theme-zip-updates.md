@@ -42,7 +42,11 @@ approval issuance and execution must revalidate the binding under their locks.
 The pure request contract now defines a distinct ZIP-update action and a closed
 request with both archive and installed-tree identities. Its approval binding
 uses the same domain-separated digest as the preview. Unit tests check changed
-ZIP and installed-tree refusal. No M14 approval issuer or effect is registered;
+ZIP and installed-tree refusal. The existing approval store now supports exact
+ZIP-update issuance and consumption, tested against disposable WordPress
+options for changed bindings and replay. Callers remain responsible for
+revalidating the artifact and site state under locks. No administrator-facing
+M14 approval issuer or effect is registered;
 the contract alone does not make an update available.
 
 ## Native API investigation

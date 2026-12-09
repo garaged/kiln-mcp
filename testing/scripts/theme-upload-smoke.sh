@@ -35,6 +35,40 @@ if [ -z "$nonce" ]; then
   exit 1
 fi
 
+# Exercise exact ZIP-update approval storage in disposable WordPress options.
+# No M14 update ability is registered by this storage test.
+wp eval --allow-root --path=/var/www/html '
+$store = new \KilnMcp\Infrastructure\WordPress\ThemeApprovalStore();
+$target = "kiln-approval-fixture";
+$artifact = str_repeat("a", 32);
+$zip = str_repeat("b", 64);
+$tree = str_repeat("c", 64);
+$active = wp_get_theme()->get_stylesheet();
+$token = $store->issue_zip_update($target, $artifact, $zip, $tree, $active);
+$input = array("target" => $target, "artifact_id" => $artifact, "identity" => $zip,
+    "installed_identity" => $tree, "expected_active_stylesheet" => $active, "approval_token" => $token);
+foreach (array("target" => "other-theme", "artifact_id" => str_repeat("d", 32),
+    "identity" => str_repeat("e", 64), "installed_identity" => str_repeat("f", 64),
+    "expected_active_stylesheet" => "other-active") as $field => $value) {
+    $changed = $input;
+    $changed[$field] = $value;
+    $request = \KilnMcp\Capability\ThemeManagement\ThemeRequest::from_input(
+        \KilnMcp\Capability\ThemeManagement\ThemeAction::UPDATE_UPLOADED_ZIP, $changed);
+    if ($store->consume_zip_update($request)) {
+        throw new RuntimeException("ZIP update approval admitted a changed binding.");
+    }
+}
+$records = get_option("kiln_mcp_theme_approvals", array());
+if (str_contains(serialize($records), $token)) {
+    throw new RuntimeException("ZIP update approval stored its raw token.");
+}
+$request = \KilnMcp\Capability\ThemeManagement\ThemeRequest::from_input(
+    \KilnMcp\Capability\ThemeManagement\ThemeAction::UPDATE_UPLOADED_ZIP, $input);
+if (!$store->consume_zip_update($request) || $store->consume_zip_update($request)) {
+    throw new RuntimeException("ZIP update approval consumption or replay failed.");
+}
+' >/dev/null
+
 # The administrator can obtain a content identity without disclosing file paths.
 current_theme="$(wp option get stylesheet --allow-root --path=/var/www/html)"
 curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -b "$work/cookies" \

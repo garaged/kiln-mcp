@@ -528,5 +528,7 @@ requirements:
     validation:
       - src/Capability/ThemeManagement/class-themezipupdatebinding.php
       - src/Capability/ThemeManagement/class-themeapproval.php
+      - src/Infrastructure/WordPress/class-themeapprovalstore.php
       - tests/Unit/ThemeApprovalTest.php
       - tests/Unit/ThemeZipUpdateBindingTest.php
+      - testing/scripts/theme-upload-smoke.sh

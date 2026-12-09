@@ -9,7 +9,10 @@ declare(strict_types=1);
 
 namespace KilnMcp\Infrastructure\WordPress;
 
+use KilnMcp\Capability\ThemeManagement\ThemeAction;
 use KilnMcp\Capability\ThemeManagement\ThemeApproval;
+use KilnMcp\Capability\ThemeManagement\ThemeRequest;
+use KilnMcp\Capability\ThemeManagement\ThemeZipUpdateBinding;
 
 /**
  * Issues and atomically consumes administrator-issued M13 approvals.
@@ -42,6 +45,47 @@ final class ThemeApprovalStore {
 		}
 
 		return $approval_token;
+	}
+
+	/**
+	 * Issues one ZIP-update approval bound to its exact locally verified inputs.
+	 *
+	 * Callers must independently validate the artifact and installed theme and
+	 * hold the applicable locks; this method stores no paths or source content.
+	 *
+	 * @param string $target           Exact installed stylesheet.
+	 * @param string $artifact_id      Opaque retained artifact identifier.
+	 * @param string $artifact_digest  Exact ZIP SHA-256.
+	 * @param string $installed_digest Exact installed tree SHA-256.
+	 * @param string $active           Current active stylesheet.
+	 * @return string Raw one-time token, shown only to the administrator.
+	 */
+	public function issue_zip_update( string $target, string $artifact_id, string $artifact_digest, string $installed_digest, string $active ): string {
+		$binding = ThemeZipUpdateBinding::create( $target, $artifact_id, $artifact_digest, $installed_digest, $active );
+		return $this->issue( ThemeAction::UPDATE_UPLOADED_ZIP, $target, $binding, $active );
+	}
+
+	/**
+	 * Claims a ZIP-update approval using a closed, already revalidated request.
+	 *
+	 * The caller must hold the applicable effect and artifact locks and recheck
+	 * capabilities, archive and installed state immediately before this call.
+	 *
+	 * @param ThemeRequest $request Closed validated request.
+	 * @return bool Whether the exact one-time approval was consumed.
+	 */
+	public function consume_zip_update( ThemeRequest $request ): bool {
+		$binding = $request->zip_update_binding();
+		if ( null === $binding ) {
+			return false;
+		}
+		return $this->consume(
+			ThemeAction::UPDATE_UPLOADED_ZIP,
+			$request->target,
+			$binding,
+			$request->expected_active_stylesheet,
+			$request->approval_token
+		);
 	}
 
 	/**
