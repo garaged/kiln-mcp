@@ -30,6 +30,8 @@ existing locks. Use a narrowly scoped native WordPress theme updater with no
 client-selected download, filesystem path, shell, or code execution tool.
 Before destructive replacement establish a recoverable, validated snapshot of
 the existing installed theme and refuse unsafe or preexisting backup state.
+Derive the expected tree identity from the scanned ZIP contents and canonical
+member paths, including implicit directories. Refuse ambiguous file layouts.
 On an update failure, unexpected resulting state, or failed active frontend
 probe, restore and verify the exact pre-update file content; return a distinct
 redacted recovery failure if recovery cannot be verified. For an active theme

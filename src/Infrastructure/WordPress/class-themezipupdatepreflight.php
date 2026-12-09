@@ -9,7 +9,6 @@ declare(strict_types=1);
 
 namespace KilnMcp\Infrastructure\WordPress;
 
-use KilnMcp\Capability\ThemeManagement\ThemeArchiveScanner;
 use KilnMcp\Capability\ThemeManagement\ThemeRequest;
 use KilnMcp\Capability\ThemeManagement\ThemeZipUpdateBinding;
 
@@ -31,7 +30,7 @@ final class ThemeZipUpdatePreflight {
 	 * @param string $target Installed stylesheet.
 	 * @param string $id     Opaque artifact identifier.
 	 * @param string $digest Expected archive SHA-256.
-	 * @return array{binding: string, installed_identity: string, active: string}|null Redacted observation or refusal.
+	 * @return array{binding: string, installed_identity: string, expected_identity: string, active: string}|null Redacted observation or refusal.
 	 */
 	public function inspect( string $target, string $id, string $digest ): ?array {
 		return $this->artifact_store->with_lock( fn(): ?array => $this->inspect_locked( $target, $id, $digest ) );
@@ -70,7 +69,7 @@ final class ThemeZipUpdatePreflight {
 	 * @param string $target Installed stylesheet.
 	 * @param string $id     Opaque artifact identifier.
 	 * @param string $digest Expected archive SHA-256.
-	 * @return array{binding: string, installed_identity: string, active: string}|null Redacted observation or refusal.
+	 * @return array{binding: string, installed_identity: string, expected_identity: string, active: string}|null Redacted observation or refusal.
 	 */
 	public function inspect_locked( string $target, string $id, string $digest ): ?array {
 		if ( 1 !== preg_match( '/\\A[a-z0-9][a-z0-9_-]{0,99}\\z/D', $target )
@@ -82,8 +81,8 @@ final class ThemeZipUpdatePreflight {
 		$active    = ThemeFrontendHealth::current_stylesheet();
 		$path      = $this->artifact_store->path_for( $id, $digest );
 		$installed = InstalledThemeFingerprint::for_stylesheet( $target );
-		if ( null === $path || null === $installed || null !== ThemeArchiveScanner::rejection_reason( $path )
-			|| ! ThemeArchiveScanner::matches_theme_target( $path, $target )
+		$expected  = null === $path ? null : InstalledThemeFingerprint::for_archive( $path, $target );
+		if ( null === $installed || null === $expected
 			|| ! hash_equals( $active, ThemeFrontendHealth::current_stylesheet() ) ) {
 			return null;
 		}
@@ -95,6 +94,7 @@ final class ThemeZipUpdatePreflight {
 		return array(
 			'binding'            => $binding,
 			'installed_identity' => $installed,
+			'expected_identity'  => $expected,
 			'active'             => $active,
 		);
 	}

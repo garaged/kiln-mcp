@@ -55,6 +55,10 @@ revalidating the artifact and site state under locks. The local administrator fo
 confirmed preview under the site and artifact locks. The ZIP update effect
 remains pending.
 
+The locked ZIP preflight now derives the expected installed tree fingerprint
+from canonical member names and bytes. A disposable WordPress install compares
+this fingerprint with the actual tree, including an implicit directory.
+
 ## Native API investigation
 
 WordPress's `Theme_Upgrader::install(... overwrite_package=true)` is not

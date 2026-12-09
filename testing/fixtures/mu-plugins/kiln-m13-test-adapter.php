@@ -291,7 +291,8 @@ add_action( 'admin_post_kiln_test_zip_preflight_request', static function () {
 	$service = new \KilnMcp\Infrastructure\WordPress\ThemeZipUpdatePreflight( $store );
 	$passed = $store->with_lock( static function () use ( $id, $digest, $service ) {
 		$state = $service->inspect_locked( 'kiln-upload-fixture', $id, $digest );
-		if ( ! is_array( $state ) || null !== $service->inspect( 'kiln-upload-fixture', $id, $digest ) ) {
+		if ( ! is_array( $state ) || ! hash_equals( $state['expected_identity'], $state['installed_identity'] )
+			|| null !== $service->inspect( 'kiln-upload-fixture', $id, $digest ) ) {
 			return false;
 		}
 		$input = array(

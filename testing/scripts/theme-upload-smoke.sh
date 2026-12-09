@@ -14,6 +14,7 @@ $zip = new ZipArchive();
 if (true !== $zip->open($argv[1], ZipArchive::CREATE | ZipArchive::OVERWRITE)) { exit(1); }
 $zip->addFromString("kiln-upload-fixture/style.css", "/* Theme Name: Kiln Upload Fixture */");
 $zip->addFromString("kiln-upload-fixture/index.php", "<?php // fixture");
+$zip->addFromString("kiln-upload-fixture/assets/theme.css", "/* nested fixture */");
 $zip->close();
 ' "$work/theme.zip"
 

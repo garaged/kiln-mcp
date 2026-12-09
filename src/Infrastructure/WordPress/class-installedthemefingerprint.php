@@ -9,6 +9,9 @@ declare(strict_types=1);
 
 namespace KilnMcp\Infrastructure\WordPress;
 
+use KilnMcp\Capability\ThemeManagement\ThemeArchiveScanner;
+use ZipArchive;
+
 /**
  * Hashes a local theme tree without exposing filenames or source.
  */
@@ -40,6 +43,80 @@ final class InstalledThemeFingerprint {
 			return null;
 		}
 		return self::calculate( $directory );
+	}
+
+	/**
+	 * Computes the expected installed content from an admitted, locked theme ZIP.
+	 *
+	 * Relative member names and implicit directories are canonicalized the same
+	 * way as the installed tree. The caller holds the artifact lock.
+	 *
+	 * @param string $path   Validated private archive path.
+	 * @param string $target Expected stylesheet root.
+	 * @return string|null Expected fingerprint or refusal.
+	 */
+	public static function for_archive( string $path, string $target ): ?string {
+		if ( ! ThemeArchiveScanner::matches_theme_target( $path, $target ) ) {
+			return null;
+		}
+
+		$archive = new ZipArchive();
+		if ( true !== $archive->open( $path, ZipArchive::RDONLY ) ) {
+			return null;
+		}
+
+		$files       = array();
+		$directories = array();
+		$root_length = strlen( $target ) + 1;
+		try {
+			for ( $index = 0; $index < $archive->count(); ++$index ) {
+				$name = $archive->getNameIndex( $index );
+				if ( false === $name || ! str_starts_with( $name, $target . '/' ) ) {
+					return null;
+				}
+				$relative = substr( $name, $root_length );
+				if ( '' === $relative ) {
+					continue;
+				}
+				$directory = str_ends_with( $relative, '/' );
+				$member    = rtrim( $relative, '/' );
+				if ( 1024 < strlen( $member ) || self::MAX_DEPTH < substr_count( $member, '/' ) ) {
+					return null;
+				}
+				if ( $directory ) {
+					$directories[ $member ] = true;
+				} else {
+					$bytes = $archive->getFromIndex( $index, 2097153 );
+					if ( false === $bytes || 2097152 < strlen( $bytes ) || isset( $files[ $member ] ) ) {
+						return null;
+					}
+					$files[ $member ] = hash( 'sha256', $bytes );
+				}
+				$parent = dirname( $member );
+				while ( '.' !== $parent ) {
+					$directories[ $parent ] = true;
+					$parent                 = dirname( $parent );
+				}
+				if ( self::MAX_ENTRIES < count( $directories ) + count( $files ) ) {
+					return null;
+				}
+			}
+		} finally {
+			$archive->close();
+		}
+
+		if ( array_intersect_key( $files, $directories ) ) {
+			return null;
+		}
+		$entries = array();
+		foreach ( $files as $member => $digest ) {
+			$entries[] = 'f:' . bin2hex( (string) $member ) . ':' . $digest;
+		}
+		foreach ( array_keys( $directories ) as $member ) {
+			$entries[] = 'd:' . bin2hex( (string) $member );
+		}
+
+		return self::hash_entries( $entries );
 	}
 
 	/**
@@ -117,6 +194,16 @@ final class InstalledThemeFingerprint {
 			restore_error_handler();
 		}
 
+		return self::hash_entries( $entries );
+	}
+
+	/**
+	 * Hashes a canonical list of tree entries independent of enumeration order.
+	 *
+	 * @param list<string> $entries Canonical directory and file entries.
+	 * @return string Deterministic content identity.
+	 */
+	private static function hash_entries( array $entries ): string {
 		sort( $entries, SORT_STRING );
 		return hash( 'sha256', "kiln-theme-tree-v1\n" . implode( "\n", $entries ) );
 	}

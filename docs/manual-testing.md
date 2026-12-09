@@ -259,6 +259,9 @@ filesystem regression does not establish SSH/FTP behavior or M14 recovery.
 
 ## M14 ZIP update request contract
 
+The disposable WordPress test compares a retained ZIP’s expected tree digest
+with the native installation of that ZIP, including a nested file.
+
 Automated tests cover the distinct ZIP update request, its exact field set,
 and refusal of changed ZIP and installed-tree identities in approval matching.
 Disposable WordPress tests cover locked request revalidation and lock contention,

@@ -537,3 +537,12 @@ requirements:
       - tests/Unit/ThemeApprovalTest.php
       - tests/Unit/ThemeZipUpdateBindingTest.php
       - testing/scripts/theme-upload-smoke.sh
+
+
+  - id: REQ-M14-003
+    source: specs/requirements/m14-custom-theme-zip-updates.md
+    validation:
+      - src/Infrastructure/WordPress/class-installedthemefingerprint.php
+      - src/Infrastructure/WordPress/class-themezipupdatepreflight.php
+      - testing/fixtures/mu-plugins/kiln-m13-test-adapter.php
+      - testing/scripts/theme-upload-smoke.sh
