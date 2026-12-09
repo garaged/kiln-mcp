@@ -40,6 +40,12 @@ and never issues an approval or
 changes theme state. It is not sufficient authorization for an update: future
 approval issuance and execution must revalidate the binding under their locks.
 
+The locked preflight can now compare a closed request against freshly observed
+artifact, installed-tree and active-theme identities. The caller must hold the
+artifact lock; the future effect must also hold the site lock and check
+capabilities and recovery before claiming approval. This check performs no
+update or approval consumption.
+
 The pure request contract now defines a distinct ZIP-update action and a closed
 request with both archive and installed-tree identities. Its approval binding
 uses the same domain-separated digest as the preview. Unit tests check changed

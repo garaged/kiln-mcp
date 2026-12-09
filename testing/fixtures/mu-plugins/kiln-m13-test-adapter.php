@@ -279,6 +279,44 @@ add_action( 'admin_post_kiln_test_catalog', static function () {
 	wp_die( 'CATALOG_EFFECTS_PASSED' );
 } );
 
+/* Validate an exact request under the artifact lock without claiming approval. */
+add_action( 'admin_post_kiln_test_zip_preflight_request', static function () {
+	if ( ! current_user_can( 'manage_options' ) || ! current_user_can( 'edit_theme_options' ) ) {
+		wp_die( 'Denied', '', array( 'response' => 403 ) );
+	}
+	check_admin_referer( 'kiln_mcp_issue_theme_approval' );
+	$id = sanitize_text_field( wp_unslash( $_POST['artifact'] ?? '' ) );
+	$digest = sanitize_text_field( wp_unslash( $_POST['digest'] ?? '' ) );
+	$store = new \KilnMcp\Infrastructure\WordPress\ThemeArtifactStore();
+	$service = new \KilnMcp\Infrastructure\WordPress\ThemeZipUpdatePreflight( $store );
+	$passed = $store->with_lock( static function () use ( $id, $digest, $service ) {
+		$state = $service->inspect_locked( 'kiln-upload-fixture', $id, $digest );
+		if ( ! is_array( $state ) || null !== $service->inspect( 'kiln-upload-fixture', $id, $digest ) ) {
+			return false;
+		}
+		$input = array(
+			'target' => 'kiln-upload-fixture', 'identity' => $digest,
+			'artifact_id' => $id, 'installed_identity' => $state['installed_identity'],
+			'expected_active_stylesheet' => $state['active'], 'approval_token' => str_repeat( 'a', 64 ),
+		);
+		$action = \KilnMcp\Capability\ThemeManagement\ThemeAction::UPDATE_UPLOADED_ZIP;
+		$request = \KilnMcp\Capability\ThemeManagement\ThemeRequest::from_input( $action, $input );
+		if ( ! $service->matches_locked( $request ) ) {
+			return false;
+		}
+		foreach ( array( 'artifact_id' => str_repeat( 'b', 32 ), 'identity' => str_repeat( 'c', 64 ),
+			'installed_identity' => str_repeat( 'd', 64 ), 'expected_active_stylesheet' => 'other-active' ) as $field => $value ) {
+			$changed = $input;
+			$changed[ $field ] = $value;
+			if ( $service->matches_locked( \KilnMcp\Capability\ThemeManagement\ThemeRequest::from_input( $action, $changed ) ) ) {
+				return false;
+			}
+		}
+		return true;
+	} );
+	wp_die( true === $passed ? 'ZIP_PREFLIGHT_REQUEST_PASSED' : 'ZIP_PREFLIGHT_REQUEST_FAILED' );
+} );
+
 /* The active-theme observation must not silently change during ZIP preflight. */
 add_action( 'admin_post_kiln_test_zip_preflight_active_change', static function () {
 	if ( ! current_user_can( 'manage_options' ) || ! current_user_can( 'edit_theme_options' ) ) {

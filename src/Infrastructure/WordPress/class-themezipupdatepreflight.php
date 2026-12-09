@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace KilnMcp\Infrastructure\WordPress;
 
 use KilnMcp\Capability\ThemeManagement\ThemeArchiveScanner;
+use KilnMcp\Capability\ThemeManagement\ThemeRequest;
 use KilnMcp\Capability\ThemeManagement\ThemeZipUpdateBinding;
 
 /**
@@ -34,6 +35,30 @@ final class ThemeZipUpdatePreflight {
 	 */
 	public function inspect( string $target, string $id, string $digest ): ?array {
 		return $this->artifact_store->with_lock( fn(): ?array => $this->inspect_locked( $target, $id, $digest ) );
+	}
+
+	/**
+	 * Rechecks all state in a closed ZIP-update request under the artifact lock.
+	 *
+	 * A caller performing an effect must additionally hold the site effect lock,
+	 * recheck permissions and establish recovery before consuming approval.
+	 *
+	 * @param ThemeRequest $request Closed request to revalidate.
+	 * @return bool Whether the current observation matches the exact request.
+	 */
+	public function matches_locked( ThemeRequest $request ): bool {
+		if ( null === $request->artifact_id || null === $request->installed_identity ) {
+			return false;
+		}
+		$binding = $request->zip_update_binding();
+		if ( null === $binding ) {
+			return false;
+		}
+		$state = $this->inspect_locked( $request->target, $request->artifact_id, $request->identity );
+		return null !== $state
+			&& hash_equals( $request->installed_identity, $state['installed_identity'] )
+			&& hash_equals( $request->expected_active_stylesheet, $state['active'] )
+			&& hash_equals( $binding, $state['binding'] );
 	}
 
 	/**
