@@ -28,6 +28,7 @@ final class KilnMcpServerRegistrarTest extends TestCase {
 		self::assertContains( 'kiln/get-active-theme-context', $ability_names );
 		self::assertContains( 'kiln/list-installed-themes', $ability_names );
 		self::assertContains( 'kiln/activate-theme', $ability_names );
+		self::assertContains( 'kiln/update-uploaded-theme', $ability_names );
 		self::assertContains( 'kiln/rollback-theme', $ability_names );
 		self::assertContains( 'kiln/create-page-draft', $ability_names );
 		self::assertContains( 'kiln/update-page-draft', $ability_names );
@@ -57,7 +58,8 @@ final class KilnMcpServerRegistrarTest extends TestCase {
 		$registrar = new KilnMcpServerRegistrar( true );
 		$names     = $registrar->ability_names(
 			array(
-				'kiln/activate-theme'       => new \stdClass(),
+				'kiln/update-uploaded-theme' => new \stdClass(),
+			'kiln/activate-theme'       => new \stdClass(),
 				'kiln/create-post-draft'     => new \stdClass(),
 				'kiln-ext/example--facts'    => new \stdClass(),
 				'kiln/unknown-future-write'  => new \stdClass(),
@@ -66,6 +68,7 @@ final class KilnMcpServerRegistrarTest extends TestCase {
 
 		self::assertContains( 'kiln/list-installed-themes', $names );
 		self::assertNotContains( 'kiln/activate-theme', $names );
+		self::assertNotContains( 'kiln/update-uploaded-theme', $names );
 		self::assertNotContains( 'kiln/create-post-draft', $names );
 		self::assertNotContains( 'kiln-ext/example--facts', $names );
 		self::assertNotContains( 'kiln/unknown-future-write', $names );

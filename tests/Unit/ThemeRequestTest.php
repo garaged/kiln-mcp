@@ -7,6 +7,7 @@ namespace KilnMcp\Tests\Unit;
 use InvalidArgumentException;
 use KilnMcp\Capability\ThemeManagement\ThemeAction;
 use KilnMcp\Capability\ThemeManagement\ThemeRequest;
+use KilnMcp\Capability\ThemeManagement\ThemeZipUpdateBinding;
 use PHPUnit\Framework\TestCase;
 
 final class ThemeRequestTest extends TestCase {
@@ -24,6 +25,23 @@ final class ThemeRequestTest extends TestCase {
 
 		self::assertSame( 'candidate-theme', $request->target );
 		self::assertSame( str_repeat( 'c', 32 ), $request->artifact_id );
+	}
+
+	public function test_uploaded_update_request_binds_the_archive_and_installed_tree(): void {
+		$input = array(
+			'target' => 'candidate-theme',
+			'identity' => str_repeat( 'a', 64 ),
+			'artifact_id' => str_repeat( 'b', 32 ),
+			'installed_identity' => str_repeat( 'c', 64 ),
+			'expected_active_stylesheet' => 'previous-theme',
+			'approval_token' => str_repeat( 'd', 64 ),
+		);
+		$request = ThemeRequest::from_input( ThemeAction::UPDATE_UPLOADED_ZIP, array_reverse( $input, true ) );
+		self::assertSame( $input['installed_identity'], $request->installed_identity );
+		self::assertSame(
+			ThemeZipUpdateBinding::create( $input['target'], $input['artifact_id'], $input['identity'], $input['installed_identity'], $input['expected_active_stylesheet'] ),
+			$request->zip_update_binding()
+		);
 	}
 
 	/**
@@ -90,7 +108,15 @@ final class ThemeRequestTest extends TestCase {
 			'remote URL' => array( ThemeAction::ACTIVATE, array_merge( $valid, array( 'source' => 'https://example.invalid/theme.zip' ) ) ),
 			'filesystem path' => array( ThemeAction::ACTIVATE, array_merge( $valid, array( 'target' => '../theme' ) ) ),
 			'raw archive field' => array( ThemeAction::INSTALL_UPLOADED_ZIP, array_merge( $valid, array( 'archive' => 'base64' ) ) ),
+			'update missing artifact' => array( ThemeAction::UPDATE_UPLOADED_ZIP, array_merge( $valid, array( 'installed_identity' => str_repeat( 'c', 64 ) ) ) ),
+			'update missing installed state' => array( ThemeAction::UPDATE_UPLOADED_ZIP, array_merge( $valid, array( 'artifact_id' => str_repeat( 'c', 32 ) ) ) ),
+			'update null installed state' => array( ThemeAction::UPDATE_UPLOADED_ZIP, array_merge( $valid, array( 'artifact_id' => str_repeat( 'c', 32 ), 'installed_identity' => null ) ) ),
+			'update bad installed state' => array( ThemeAction::UPDATE_UPLOADED_ZIP, array_merge( $valid, array( 'artifact_id' => str_repeat( 'c', 32 ), 'installed_identity' => 'bad' ) ) ),
+			'update extra URL' => array( ThemeAction::UPDATE_UPLOADED_ZIP, array_merge( $valid, array( 'artifact_id' => str_repeat( 'c', 32 ), 'installed_identity' => str_repeat( 'd', 64 ), 'url' => 'https://example.invalid' ) ) ),
 			'missing local artifact' => array( ThemeAction::INSTALL_UPLOADED_ZIP, $valid ),
+			'null local artifact' => array( ThemeAction::INSTALL_UPLOADED_ZIP, array_merge( $valid, array( 'artifact_id' => null ) ) ),
+			'integer local artifact' => array( ThemeAction::INSTALL_UPLOADED_ZIP, array_merge( $valid, array( 'artifact_id' => 123 ) ) ),
+			'malformed local artifact' => array( ThemeAction::INSTALL_UPLOADED_ZIP, array_merge( $valid, array( 'artifact_id' => 'not-an-artifact' ) ) ),
 			'extra field with reversed keys' => array( ThemeAction::ACTIVATE, array_reverse( array_merge( $valid, array( 'source' => 'https://example.invalid/' ) ), true ) ),
 			'missing field with reversed keys' => array( ThemeAction::ACTIVATE, array_reverse( array_diff_key( $valid, array( 'target' => true ) ), true ) ),
 		);

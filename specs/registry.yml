@@ -439,6 +439,9 @@ requirements:
       - src/Infrastructure/WordPress/class-themerollbackregistrar.php
       - src/Infrastructure/WordPress/class-themefrontendhealth.php
       - src/Infrastructure/WordPress/class-themeupdateregistrar.php
+      - src/Infrastructure/WordPress/class-themenativebackupguard.php
+      - tests/Unit/ThemeNativeBackupGuardTest.php
+      - testing/fixtures/mu-plugins/kiln-m13-test-adapter.php
       - testing/scripts/container-smoke.sh
       - tests/Unit/ThemeRollbackRegistrarTest.php
       - tests/Unit/ThemeUpdateRegistrarTest.php
@@ -486,3 +489,76 @@ requirements:
       - testing/scripts/hardened-fpm-smoke.sh
       - testing/scripts/hardened-fpm-probe.sh
       - .github/workflows/hardened-fpm.yml
+
+  - id: REQ-M14-004
+    source: specs/requirements/m14-custom-theme-zip-updates.md
+    validation:
+      - src/Infrastructure/WordPress/class-operatorstatuspage.php
+      - tests/Unit/OperatorStatusPageTest.php
+      - testing/scripts/theme-upload-smoke.sh
+      - testing/scripts/hardened-profile-smoke.sh
+
+  - id: REQ-M14-006
+    source: specs/requirements/m14-custom-theme-zip-updates.md
+    validation:
+      - src/Infrastructure/WordPress/class-installedthemefingerprint.php
+      - src/Infrastructure/WordPress/class-themeapprovalpage.php
+      - tests/Unit/InstalledThemeFingerprintTest.php
+      - testing/scripts/theme-upload-smoke.sh
+      - docs/manual-testing.md
+
+  - id: REQ-M14-007
+    source: specs/requirements/m14-custom-theme-zip-updates.md
+    validation:
+      - src/Capability/ThemeManagement/class-themezipupdatebinding.php
+      - src/Infrastructure/WordPress/class-themezipupdatepreflight.php
+      - src/Infrastructure/WordPress/class-themeapprovalpage.php
+      - tests/Unit/ThemeZipUpdateBindingTest.php
+      - testing/fixtures/mu-plugins/kiln-m13-test-adapter.php
+      - testing/scripts/theme-upload-smoke.sh
+      - docs/manual-testing.md
+
+  - id: REQ-M14-001
+    source: specs/requirements/m14-custom-theme-zip-updates.md
+    validation:
+      - src/Infrastructure/WordPress/class-themezipupdateregistrar.php
+      - tests/Unit/KilnMcpServerRegistrarTest.php
+      - src/Capability/ThemeManagement/class-themeaction.php
+      - src/Capability/ThemeManagement/class-themerequest.php
+      - tests/Unit/ThemeRequestTest.php
+
+  - id: REQ-M14-002
+    source: specs/requirements/m14-custom-theme-zip-updates.md
+    validation:
+      - src/Infrastructure/WordPress/class-themezipupdateregistrar.php
+      - testing/fixtures/mu-plugins/kiln-m14-test-adapter.php
+      - src/Infrastructure/WordPress/class-themeapprovalpage.php
+      - src/Infrastructure/WordPress/class-themezipupdatepreflight.php
+      - testing/fixtures/mu-plugins/kiln-m13-test-adapter.php
+      - src/Capability/ThemeManagement/class-themezipupdatebinding.php
+      - src/Capability/ThemeManagement/class-themeapproval.php
+      - src/Infrastructure/WordPress/class-themeapprovalstore.php
+      - tests/Unit/ThemeApprovalTest.php
+      - tests/Unit/ThemeZipUpdateBindingTest.php
+      - testing/scripts/theme-upload-smoke.sh
+
+
+  - id: REQ-M14-003
+    source: specs/requirements/m14-custom-theme-zip-updates.md
+    validation:
+      - src/Infrastructure/WordPress/class-themezipupdaterecovery.php
+      - src/Infrastructure/WordPress/class-themezipupdateregistrar.php
+      - testing/fixtures/mu-plugins/kiln-m14-test-adapter.php
+      - src/Infrastructure/WordPress/class-installedthemefingerprint.php
+      - src/Infrastructure/WordPress/class-themezipupdatepreflight.php
+      - testing/fixtures/mu-plugins/kiln-m13-test-adapter.php
+      - testing/scripts/theme-upload-smoke.sh
+
+  - id: REQ-M14-005
+    source: specs/requirements/m14-custom-theme-zip-updates.md
+    validation:
+      - testing/fixtures/mu-plugins/kiln-m14-test-adapter.php
+      - testing/scripts/theme-upload-smoke.sh
+      - testing/scripts/hardened-profile-smoke.sh
+      - .github/workflows/quality.yml
+      - docs/manual-testing.md

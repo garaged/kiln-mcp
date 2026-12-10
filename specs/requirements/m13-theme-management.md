@@ -7,7 +7,7 @@ Kiln shall list at most 20 installed theme metadata records with allow-listed na
 Kiln shall admit only installed themes, a closed WordPress.org slug, or a locally administrator-uploaded ZIP identified by bounded metadata and an artifact digest. It shall refuse remote URLs, local paths, raw archive content, and MCP-supplied binary data. Before an uploaded ZIP install, Kiln shall reject archives without a single root matching the approved stylesheet and a root style.css, and refuse installation when the target is already installed.
 
 ## REQ-M13-003 — one-time local approval
-Each installation, update, activation, or rollback shall require a current, unconsumed local `manage_options` approval bound to exact action, stylesheet, artifact/version identity, and pre-action state. Requests shall admit the exact action-specific field set regardless of JSON object field order and reject missing or extra fields.
+Each installation, update, activation, or rollback shall require a current, unconsumed local `manage_options` approval bound to exact action, stylesheet, artifact/version identity, and pre-action state. Requests shall admit the exact action-specific field set regardless of JSON object field order and reject missing or extra fields. Uploaded ZIP requests shall reject null, non-string and malformed artifact identifiers at the request contract boundary.
 
 ## REQ-M13-004 — bounded effects and rollback
 Kiln shall execute one exact admitted operation using WordPress-native theme APIs, recheck state and capability immediately before effect, record only redacted local evidence, and provide health-checked rollback only to the immediately previous installed theme.
@@ -89,3 +89,12 @@ for official test dependencies shall be separate from the internal runtime
 network. No production site or backup is admitted. The fixture is not evidence
 that any particular production server, reverse proxy, alias, certificate,
 database topology, or deployment procedure is correctly configured.
+
+## Existing native backups during catalog updates
+
+Before consuming an official catalog update approval on the direct filesystem
+transport, Kiln shall refuse a same-theme native temporary backup, a symbolic
+link in its backup path, or a non-directory parent entry. Refusal shall preserve
+the approval and preexisting backup. This is a point-in-time local check under
+the Kiln effect lock; WordPress and other software do not acquire that lock,
+and the check does not establish the safety of SSH/FTP transports.

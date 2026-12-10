@@ -14,6 +14,7 @@ $zip = new ZipArchive();
 if (true !== $zip->open($argv[1], ZipArchive::CREATE | ZipArchive::OVERWRITE)) { exit(1); }
 $zip->addFromString("kiln-upload-fixture/style.css", "/* Theme Name: Kiln Upload Fixture */");
 $zip->addFromString("kiln-upload-fixture/index.php", "<?php // fixture");
+$zip->addFromString("kiln-upload-fixture/assets/theme.css", "/* nested fixture */");
 $zip->close();
 ' "$work/theme.zip"
 
@@ -23,9 +24,68 @@ curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -c "$work/cookies" -b "$wor
   "$base/wp-login.php" -o "$work/login"
 curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -b "$work/cookies" \
   "$base/wp-admin/tools.php?page=kiln-mcp-theme-approvals" -o "$work/page"
+curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -b "$work/cookies" \
+  "$base/wp-admin/tools.php?page=kiln-mcp-status" -o "$work/operator-status"
+if ! grep -q 'WordPress selected direct file access' "$work/operator-status"; then
+  echo "Operator status did not report the direct filesystem check." >&2
+  exit 1
+fi
 nonce="$(php -r '$s=file_get_contents($argv[1]); if (preg_match("/name=\"_wpnonce\" value=\"([^\"]+)\"/", $s, $m)) echo $m[1];' "$work/page")"
 if [ -z "$nonce" ]; then
   echo "M13 upload test could not find an authenticated approval form." >&2
+  exit 1
+fi
+
+# Exercise exact ZIP-update approval storage in disposable WordPress options.
+wp eval --allow-root --path=/var/www/html '
+$store = new \KilnMcp\Infrastructure\WordPress\ThemeApprovalStore();
+$target = "kiln-approval-fixture";
+$artifact = str_repeat("a", 32);
+$zip = str_repeat("b", 64);
+$tree = str_repeat("c", 64);
+$active = wp_get_theme()->get_stylesheet();
+$token = $store->issue_zip_update($target, $artifact, $zip, $tree, $active);
+$input = array("target" => $target, "artifact_id" => $artifact, "identity" => $zip,
+    "installed_identity" => $tree, "expected_active_stylesheet" => $active, "approval_token" => $token);
+foreach (array("target" => "other-theme", "artifact_id" => str_repeat("d", 32),
+    "identity" => str_repeat("e", 64), "installed_identity" => str_repeat("f", 64),
+    "expected_active_stylesheet" => "other-active") as $field => $value) {
+    $changed = $input;
+    $changed[$field] = $value;
+    $request = \KilnMcp\Capability\ThemeManagement\ThemeRequest::from_input(
+        \KilnMcp\Capability\ThemeManagement\ThemeAction::UPDATE_UPLOADED_ZIP, $changed);
+    if ($store->consume_zip_update($request)) {
+        throw new RuntimeException("ZIP update approval admitted a changed binding.");
+    }
+}
+$records = get_option("kiln_mcp_theme_approvals", array());
+if (str_contains(serialize($records), $token)) {
+    throw new RuntimeException("ZIP update approval stored its raw token.");
+}
+$request = \KilnMcp\Capability\ThemeManagement\ThemeRequest::from_input(
+    \KilnMcp\Capability\ThemeManagement\ThemeAction::UPDATE_UPLOADED_ZIP, $input);
+if (!$store->consume_zip_update($request) || $store->consume_zip_update($request)) {
+    throw new RuntimeException("ZIP update approval consumption or replay failed.");
+}
+' >/dev/null
+
+# The administrator can obtain a content identity without disclosing file paths.
+current_theme="$(wp option get stylesheet --allow-root --path=/var/www/html)"
+curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -b "$work/cookies" \
+  --data-urlencode "_wpnonce=$nonce" --data-urlencode 'kiln_mcp_inspect_theme_identity=1' \
+  --data-urlencode "kiln_mcp_fingerprint_stylesheet=$current_theme" \
+  "$base/wp-admin/tools.php?page=kiln-mcp-theme-approvals" -o "$work/fingerprint"
+if ! grep -Eq 'Installed theme content identity: [a-f0-9]{64}' "$work/fingerprint" \
+  || grep -q '/var/www/html/' "$work/fingerprint"; then
+  echo "Installed theme identity did not produce a redacted digest." >&2
+  exit 1
+fi
+curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -b "$work/cookies" \
+  --data-urlencode '_wpnonce=invalid' --data-urlencode 'kiln_mcp_inspect_theme_identity=1' \
+  --data-urlencode "kiln_mcp_fingerprint_stylesheet=$current_theme" \
+  "$base/wp-admin/tools.php?page=kiln-mcp-theme-approvals" -o "$work/fingerprint-bad-nonce"
+if grep -q 'Installed theme content identity:' "$work/fingerprint-bad-nonce"; then
+  echo "Installed theme identity accepted an invalid nonce." >&2
   exit 1
 fi
 
@@ -125,7 +185,7 @@ fi
 run_mcp_zip_test() {
 if ! KILN_HTTP_PASSWORD="$http_password" KILN_HTTP_ACTIVE="$active_theme" \
   KILN_HTTP_ARTIFACT="$artifact" KILN_HTTP_DIGEST="$digest" KILN_HTTP_TOKEN="$token" \
-  KILN_HTTP_MODE="${KILN_HTTP_MODE:-normal}" \
+  KILN_HTTP_MODE="${KILN_HTTP_MODE:-normal}" KILN_HTTP_INSTALLED="${KILN_HTTP_INSTALLED:-}" \
   KILN_HTTP_INJECT_FAILURE="${KILN_HTTP_INJECT_FAILURE:-0}" php <<'PHP'
 <?php
 declare(strict_types=1);
@@ -215,11 +275,16 @@ try {
         }
         exit(0);
     }
+    $update = 'update' === getenv('KILN_HTTP_MODE');
+    if ($update) {
+        $arguments['installed_identity'] = getenv('KILN_HTTP_INSTALLED');
+    }
+    $tool = $update ? 'kiln-update-uploaded-theme' : 'kiln-install-uploaded-theme';
     $injected_failure = '1' === getenv('KILN_HTTP_INJECT_FAILURE');
     foreach ($injected_failure ? array(2) : array(2, 3) as $id) {
         list($body) = m13_http_request(array(
             'jsonrpc' => '2.0', 'id' => $id, 'method' => 'tools/call',
-            'params' => array('name' => 'kiln-install-uploaded-theme', 'arguments' => $arguments),
+            'params' => array('name' => $tool, 'arguments' => $arguments),
         ), $auth, $session);
         $response = json_decode($body, true, 512, JSON_THROW_ON_ERROR);
         $result = $response['result'] ?? array();
@@ -237,6 +302,7 @@ try {
             true === ($result['isError'] ?? false)
             || 'kiln-upload-fixture' !== ($result['structuredContent']['stylesheet'] ?? null)
             || getenv('KILN_HTTP_DIGEST') !== ($result['structuredContent']['identity'] ?? null)
+            || ($update && !preg_match('/\A[a-f0-9]{64}\z/D', $result['structuredContent']['installed_identity'] ?? ''))
         )) {
             throw new RuntimeException('M13 MCP HTTP ZIP install failed.');
         }
@@ -250,7 +316,7 @@ try {
 }
 PHP
 then
-  echo "M13 authenticated MCP HTTP ZIP installation failed." >&2
+  echo "Authenticated MCP HTTP theme ZIP operation failed." >&2
   exit 1
 fi
 }
@@ -301,7 +367,104 @@ if ($store->consume(
 }
 '
 
-unset http_password token
+# Preview binds the retained ZIP and installed bytes without issuing approval.
+approvals_before="$(wp eval --allow-root --path=/var/www/html 'echo hash("sha256", serialize(get_option("kiln_mcp_theme_approvals", array())));')"
+curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -b "$work/cookies" \
+  --data-urlencode "_wpnonce=$nonce" --data-urlencode 'kiln_mcp_preview_zip_update=1' \
+  --data-urlencode 'kiln_mcp_preview_target=kiln-upload-fixture' \
+  --data-urlencode "kiln_mcp_preview_artifact=$artifact" --data-urlencode "kiln_mcp_preview_digest=$digest" \
+  "$base/wp-admin/tools.php?page=kiln-mcp-theme-approvals" -o "$work/update-preview"
+if ! grep -Eq 'ZIP update preview binding \(not an approval\): [a-f0-9]{64}' "$work/update-preview" \
+  || grep -q '/var/www/html/' "$work/update-preview"; then
+  echo "ZIP update preview did not return a redacted binding." >&2
+  exit 1
+fi
+approvals_after="$(wp eval --allow-root --path=/var/www/html 'echo hash("sha256", serialize(get_option("kiln_mcp_theme_approvals", array())));')"
+if [ "$approvals_before" != "$approvals_after" ]; then
+  echo "ZIP update preview changed approvals." >&2
+  exit 1
+fi
+curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -b "$work/cookies" \
+  --data-urlencode "_wpnonce=$nonce" --data-urlencode 'kiln_mcp_preview_zip_update=1' \
+  --data-urlencode 'kiln_mcp_preview_target=kiln-upload-fixture' \
+  --data-urlencode "kiln_mcp_preview_artifact=$artifact" --data-urlencode "kiln_mcp_preview_digest=$(printf '%064d' 0)" \
+  "$base/wp-admin/tools.php?page=kiln-mcp-theme-approvals" -o "$work/update-preview-invalid"
+if grep -q 'ZIP update preview binding (not an approval):' "$work/update-preview-invalid" \
+  || ! grep -q 'That ZIP update cannot be previewed' "$work/update-preview-invalid"; then
+  echo "ZIP update preview accepted an invalid digest." >&2
+  exit 1
+fi
+
+curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -b "$work/cookies" \
+  --data-urlencode "_wpnonce=$nonce" --data-urlencode 'kiln_mcp_preview_zip_update=1' \
+  --data-urlencode "kiln_mcp_preview_target=$current_theme" \
+  --data-urlencode "kiln_mcp_preview_artifact=$artifact" --data-urlencode "kiln_mcp_preview_digest=$digest" \
+  "$base/wp-admin/tools.php?page=kiln-mcp-theme-approvals" -o "$work/update-preview-wrong-target"
+if ! grep -q 'That ZIP update cannot be previewed' "$work/update-preview-wrong-target" \
+  || grep -q 'ZIP update preview binding (not an approval):' "$work/update-preview-wrong-target"; then
+  echo "ZIP update preview accepted a mismatched theme root." >&2
+  exit 1
+fi
+curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -b "$work/cookies" \
+  --data-urlencode '_wpnonce=invalid' --data-urlencode 'kiln_mcp_preview_zip_update=1' \
+  --data-urlencode 'kiln_mcp_preview_target=kiln-upload-fixture' \
+  --data-urlencode "kiln_mcp_preview_artifact=$artifact" --data-urlencode "kiln_mcp_preview_digest=$digest" \
+  "$base/wp-admin/tools.php?page=kiln-mcp-theme-approvals" -o "$work/update-preview-bad-nonce"
+if grep -q 'ZIP update preview binding (not an approval):' "$work/update-preview-bad-nonce"; then
+  echo "ZIP update preview accepted an invalid nonce." >&2
+  exit 1
+fi
+
+# Confirm the preview locally and verify the issued token matches persisted state.
+binding="$(sed -nE 's/.*ZIP update preview binding \(not an approval\): ([a-f0-9]{64}).*/\1/p' "$work/update-preview")"
+request_update_approval() {
+  curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -b "$work/cookies" \
+    --data-urlencode "_wpnonce=$nonce" --data-urlencode 'kiln_mcp_issue_zip_update=1' \
+    --data-urlencode 'kiln_mcp_preview_target=kiln-upload-fixture' \
+    --data-urlencode "kiln_mcp_preview_artifact=$artifact" --data-urlencode "kiln_mcp_preview_digest=$digest" \
+    --data-urlencode "kiln_mcp_confirm_binding=$1" \
+    "$base/wp-admin/tools.php?page=kiln-mcp-theme-approvals" -o "$2"
+}
+request_update_approval "$(printf '%064d' 0)" "$work/update-stale"
+grep -q 'ZIP update approval is unavailable' "$work/update-stale"
+request_update_approval "$binding" "$work/update-approval"
+update_token="$(sed -nE 's/.*ZIP update approval token: ([a-f0-9]{64}).*/\1/p' "$work/update-approval")"
+test -n "$update_token"
+KILN_ZIP_TOKEN="$update_token" KILN_ZIP_BINDING="$binding" wp eval --allow-root --path=/var/www/html '
+$records = get_option("kiln_mcp_theme_approvals", array());
+foreach ($records as $record) {
+    if (\KilnMcp\Capability\ThemeManagement\ThemeApproval::matches(
+        $record, "update_uploaded_zip", "kiln-upload-fixture",
+        getenv("KILN_ZIP_BINDING"), wp_get_theme()->get_stylesheet(), getenv("KILN_ZIP_TOKEN"), time()
+    )) {
+        return;
+    }
+}
+throw new RuntimeException("Missing exact administrator ZIP update approval.");
+'
+unset update_token
+
+# Validate exact request matching and lock contention against real WordPress.
+curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -b "$work/cookies" \
+  --data-urlencode 'action=kiln_test_zip_preflight_request' --data-urlencode "_wpnonce=$nonce" \
+  --data-urlencode "artifact=$artifact" --data-urlencode "digest=$digest" \
+  "$base/wp-admin/admin-post.php" -o "$work/update-preflight-request"
+if ! grep -q 'ZIP_PREFLIGHT_REQUEST_PASSED' "$work/update-preflight-request"; then
+  echo "ZIP update request did not reject changed state or lock contention." >&2
+  exit 1
+fi
+
+# Simulate an external active-theme change between preflight observations.
+curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -b "$work/cookies" \
+  --data-urlencode 'action=kiln_test_zip_preflight_active_change' --data-urlencode "_wpnonce=$nonce" \
+  --data-urlencode "artifact=$artifact" --data-urlencode "digest=$digest" \
+  "$base/wp-admin/admin-post.php" -o "$work/update-preview-active-change"
+if ! grep -q 'PREFLIGHT_ACTIVE_CHANGE_REJECTED' "$work/update-preview-active-change"; then
+  echo "ZIP update preview did not refuse an observed active-theme change." >&2
+  exit 1
+fi
+
+unset token
 
 # Expire the retained fixture, then prove the next valid upload prunes its bytes.
 curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -b "$work/cookies" \
@@ -467,3 +630,108 @@ if ! grep -q 'CATALOG_EFFECTS_PASSED' "$work/catalog"; then
 fi
 
 echo "M13 multipart upload and catalog checks passed."
+
+# Characterize core's local ZIP update and byte-for-byte temporary restoration
+# before Kiln relies on that lifecycle for the planned custom update ability.
+curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -b "$work/cookies" \
+  --data-urlencode 'action=kiln_test_native_zip_recovery' --data-urlencode "_wpnonce=$nonce" \
+  "$base/wp-admin/admin-post.php" -o "$work/native-zip-recovery"
+if ! grep -q 'NATIVE_ZIP_RECOVERY_PASSED' "$work/native-zip-recovery"; then
+  echo "WordPress native ZIP update or temporary backup recovery failed." >&2
+  grep -o 'NATIVE_ZIP_[A-Z_]*' "$work/native-zip-recovery" | head -n 1 >&2 || true
+  exit 1
+fi
+echo "Native local ZIP update and temporary backup restoration passed."
+
+
+# Retain distinct scanned ZIPs for a real MCP update and active-theme recovery.
+m14_retain() {
+  version="$1"
+  php -r '
+  $zip = new ZipArchive();
+  $root = "kiln-upload-fixture/";
+  $version = $argv[2];
+  if (true !== $zip->open($argv[1], ZipArchive::CREATE | ZipArchive::OVERWRITE)
+      || !$zip->addFromString($root . "style.css", "/*\nTheme Name: Kiln Upload Fixture\nVersion: $version.0\n*/\n")
+      || !$zip->addFromString($root . "index.php", "4" === $version ? "<?php echo \"Incomplete fixture\";" : "<?php wp_footer();")
+      || !$zip->addFromString($root . "assets/theme.css", "/* fixture version $version */")
+      || !$zip->close()) {
+      exit(1);
+  }
+  ' "$work/m14-$version.zip" "$version"
+  curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -b "$work/cookies" \
+    -F "_wpnonce=$nonce" -F 'kiln_mcp_retain_theme_archive=1' \
+    -F "kiln_mcp_theme_archive=@$work/m14-$version.zip;type=application/zip" \
+    "$base/wp-admin/tools.php?page=kiln-mcp-theme-approvals" -o "$work/m14-retain-$version"
+  grep -q 'Scanned ZIP retained' "$work/m14-retain-$version"
+  sed -nE 's/.*Artifact ID: ([a-f0-9]{32}).*/\1/p' "$work/m14-retain-$version"
+}
+
+m14_artifact_2="$(m14_retain 2)"
+m14_artifact_3="$(m14_retain 3)"
+m14_artifact_4="$(m14_retain 4)"
+m14_digest_2="$(sha256sum "$work/m14-2.zip" | cut -d ' ' -f 1)"
+m14_digest_3="$(sha256sum "$work/m14-3.zip" | cut -d ' ' -f 1)"
+m14_digest_4="$(sha256sum "$work/m14-4.zip" | cut -d ' ' -f 1)"
+
+artifact="$m14_artifact_2"
+digest="$m14_digest_2"
+curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -b "$work/cookies" \
+  --data-urlencode "_wpnonce=$nonce" --data-urlencode 'kiln_mcp_preview_zip_update=1' \
+  --data-urlencode 'kiln_mcp_preview_target=kiln-upload-fixture' \
+  --data-urlencode "kiln_mcp_preview_artifact=$artifact" --data-urlencode "kiln_mcp_preview_digest=$digest" \
+  "$base/wp-admin/tools.php?page=kiln-mcp-theme-approvals" -o "$work/m14-preview"
+binding="$(sed -nE 's/.*ZIP update preview binding \(not an approval\): ([a-f0-9]{64}).*/\1/p' "$work/m14-preview")"
+test -n "$binding"
+request_update_approval "$binding" "$work/m14-approval"
+token="$(sed -nE 's/.*ZIP update approval token: ([a-f0-9]{64}).*/\1/p' "$work/m14-approval")"
+test -n "$token"
+m14_installed="$(wp eval --allow-root --path=/var/www/html 'echo \KilnMcp\Infrastructure\WordPress\InstalledThemeFingerprint::for_stylesheet("kiln-upload-fixture");')"
+test -n "$m14_installed"
+KILN_HTTP_MODE=update KILN_HTTP_INSTALLED="$m14_installed" run_mcp_zip_test
+test "$(cat /var/www/html/wp-content/themes/kiln-upload-fixture/assets/theme.css)" = '/* fixture version 2 */'
+test "$(wp option get stylesheet --allow-root --path=/var/www/html)" = "$active_theme"
+unset http_password token
+
+m14_case() {
+  curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -b "$work/cookies" \
+    --data-urlencode 'action=kiln_test_zip_update' --data-urlencode "_wpnonce=$nonce" \
+    --data-urlencode "mode=$1" --data-urlencode "artifact=$2" --data-urlencode "digest=$3" \
+    "$base/wp-admin/admin-post.php" -o "$work/m14-case"
+  if ! grep -q 'M14_UPDATE_FIXTURE_PASSED' "$work/m14-case"; then
+    echo "M14 $1 failed." >&2
+    grep -o 'M14_UPDATE_FIXTURE_FAILED[^<]*' "$work/m14-case" | head -n 1 >&2 || true
+    exit 1
+  fi
+  echo "M14 $1 passed."
+}
+
+m14_clear_recovery() {
+  curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -b "$work/cookies" \
+    --data-urlencode 'action=kiln_test_zip_recovery_cleanup' --data-urlencode "_wpnonce=$nonce" \
+    "$base/wp-admin/admin-post.php" -o "$work/m14-cleanup"
+  grep -q 'M14_RECOVERY_EVIDENCE_CLEARED' "$work/m14-cleanup"
+}
+
+for scenario in refusals native-failure byte-mismatch active; do
+  m14_case "$scenario" "$m14_artifact_3" "$m14_digest_3"
+done
+m14_case active-parent "$m14_artifact_2" "$m14_digest_2"
+m14_case broken-frontend "$m14_artifact_4" "$m14_digest_4"
+m14_case recovery-unverified "$m14_artifact_3" "$m14_digest_3"
+m14_case interrupted "$m14_artifact_3" "$m14_digest_3"
+curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -b "$work/cookies" \
+  "$base/wp-admin/tools.php?page=kiln-mcp-status" -o "$work/m14-pending-status"
+grep -q 'A private theme update recovery record needs operator attention.' "$work/m14-pending-status"
+for path in /opt/kiln-private/theme-update-recovery /theme-update-recovery; do
+  curl -sS --connect-to "127.0.0.1:$port:wordpress:80" "$base$path/update.json" -o "$work/m14-private-http"
+  if grep -q 'original_identity' "$work/m14-private-http"; then
+    echo "M14 recovery manifest was served over HTTP." >&2
+    exit 1
+  fi
+done
+m14_clear_recovery
+m14_case external-active-change "$m14_artifact_3" "$m14_digest_3"
+m14_clear_recovery
+m14_case restore-refused "$m14_artifact_2" "$m14_digest_2"
+m14_clear_recovery
