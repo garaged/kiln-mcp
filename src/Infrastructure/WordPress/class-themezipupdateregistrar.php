@@ -53,7 +53,10 @@ final class ThemeZipUpdateRegistrar {
 				'execute_callback'    => array( $this, 'update_theme' ),
 				'permission_callback' => array( $this, 'can_update_theme' ),
 				'meta'                => array(
-					'annotations'  => array( 'readonly' => false, 'idempotent' => false ),
+					'annotations'  => array(
+						'readonly'   => false,
+						'idempotent' => false,
+					),
 					'public'       => true,
 					'show_in_rest' => false,
 				),
@@ -147,8 +150,8 @@ final class ThemeZipUpdateRegistrar {
 			return $this->deny( 'existing_theme_backup_or_maintenance', 'kiln_theme_effect_failed' );
 		}
 		if ( ! ThemeUpgraderLoader::load() || 'direct' !== get_filesystem_method( array(), $content )
-			|| ! is_writable( dirname( $directory ) ) || ! WP_Filesystem( false, $content )
-			|| ! $wp_filesystem instanceof \WP_Filesystem_Direct ) {
+			|| ! WP_Filesystem( false, $content ) || ! $wp_filesystem instanceof \WP_Filesystem_Direct
+			|| ! $wp_filesystem->is_writable( dirname( $directory ) ) ) {
 			return $this->deny( 'direct_filesystem_unavailable', 'kiln_theme_filesystem_unavailable' );
 		}
 
@@ -195,7 +198,7 @@ final class ThemeZipUpdateRegistrar {
 		}
 		wp_clean_themes_cache( false );
 
-		if ( $updated && $request->installed_identity === InstalledThemeFingerprint::calculate( $backup )
+		if ( $updated && InstalledThemeFingerprint::calculate( $backup ) === $request->installed_identity
 			&& $recovery->verified() && self::verified_state( $request->target, $expected, $active, $affects_frontend ) ) {
 			if ( ! self::discard_native_backup( $upgrader, $request->target, $content, $request->installed_identity )
 				|| ! $recovery->discard() ) {
@@ -214,7 +217,7 @@ final class ThemeZipUpdateRegistrar {
 		if ( ! hash_equals( $active, ThemeFrontendHealth::current_stylesheet() ) ) {
 			return $this->deny( 'active_stylesheet_changed', 'kiln_theme_recovery_failed' );
 		}
-		if ( $request->installed_identity !== InstalledThemeFingerprint::for_stylesheet( $request->target ) ) {
+		if ( InstalledThemeFingerprint::for_stylesheet( $request->target ) !== $request->installed_identity ) {
 			if ( ! $recovery->restore() ) {
 				return $this->deny( 'snapshot_restore_failed', 'kiln_theme_recovery_failed' );
 			}
@@ -242,15 +245,15 @@ final class ThemeZipUpdateRegistrar {
 	 * @return bool Whether core completed the update.
 	 */
 	private static function native_update( \Theme_Upgrader $upgrader, ThemeRequest $request, string $package, string $expected, string $content ): bool {
-		$offer    = static fn(): object => (object) array( 'response' => array( $request->target => array( 'package' => $package ) ) );
-		$download = static function ( mixed $reply, string $candidate, object $instance ) use ( $upgrader, $request, $package ): mixed {
+		$offer             = static fn(): object => (object) array( 'response' => array( $request->target => array( 'package' => $package ) ) );
+		$download          = static function ( mixed $reply, string $candidate, object $instance ) use ( $upgrader, $request, $package ): mixed {
 			if ( $upgrader !== $instance ) {
 				return $reply;
 			}
 			return $package === $candidate && ! is_link( $package ) && is_file( $package ) && hash_file( 'sha256', $package ) === $request->identity
 				? $package : new WP_Error( 'kiln_theme_package_changed' );
 		};
-		$source   = static function ( string|WP_Error $path, string $working, object $instance ) use ( $upgrader, $request, $expected, $content ): string|WP_Error {
+		$source            = static function ( string|WP_Error $path, string $working, object $instance ) use ( $upgrader, $request, $expected, $content ): string|WP_Error {
 			if ( $upgrader !== $instance || $path instanceof WP_Error ) {
 				return $path;
 			}
@@ -259,11 +262,11 @@ final class ThemeZipUpdateRegistrar {
 			if ( ! $wp_filesystem instanceof \WP_Filesystem_Direct
 				|| ! self::file_modifications_allowed()
 				|| ! current_user_can( 'update_themes' ) || ! current_user_can( 'edit_theme_options' )
-				|| $request->expected_active_stylesheet !== ThemeFrontendHealth::current_stylesheet()
-				|| $request->installed_identity !== InstalledThemeFingerprint::for_stylesheet( $request->target )
+				|| ThemeFrontendHealth::current_stylesheet() !== $request->expected_active_stylesheet
+				|| InstalledThemeFingerprint::for_stylesheet( $request->target ) !== $request->installed_identity
 				|| ThemeNativeBackupGuard::collides( $content, $request->target )
 				|| rtrim( $path, '/' ) !== rtrim( $working, '/' ) . '/' . $request->target
-				|| $expected !== InstalledThemeFingerprint::calculate( rtrim( $path, '/' ) ) ) {
+				|| InstalledThemeFingerprint::calculate( rtrim( $path, '/' ) ) !== $expected ) {
 				return new WP_Error( 'kiln_theme_source_unavailable' );
 			}
 
@@ -310,8 +313,13 @@ final class ThemeZipUpdateRegistrar {
 		if ( ! file_exists( $backup ) ) {
 			return true;
 		}
-		return $original === InstalledThemeFingerprint::calculate( $backup )
-			&& true === $upgrader->delete_temp_backup( array( array( 'slug' => $target, 'src' => get_theme_root( $target ), 'dir' => 'themes' ) ) )
+		$backup_info = array(
+			'slug' => $target,
+			'src'  => get_theme_root( $target ),
+			'dir'  => 'themes',
+		);
+		return InstalledThemeFingerprint::calculate( $backup ) === $original
+			&& true === $upgrader->delete_temp_backup( array( $backup_info ) )
 			&& ! ThemeNativeBackupGuard::collides( $content, $target );
 	}
 
@@ -325,10 +333,10 @@ final class ThemeZipUpdateRegistrar {
 	 * @return bool Whether the expected state is verified.
 	 */
 	private static function verified_state( string $target, string $identity, string $active, bool $affects_frontend ): bool {
-		return $identity === InstalledThemeFingerprint::for_stylesheet( $target )
-			&& $active === ThemeFrontendHealth::current_stylesheet()
+		return InstalledThemeFingerprint::for_stylesheet( $target ) === $identity
+			&& ThemeFrontendHealth::current_stylesheet() === $active
 			&& ( ! $affects_frontend || ThemeFrontendHealth::healthy( $active ) )
-			&& $active === ThemeFrontendHealth::current_stylesheet();
+			&& ThemeFrontendHealth::current_stylesheet() === $active;
 	}
 
 	/**

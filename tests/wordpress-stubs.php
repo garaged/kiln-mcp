@@ -665,6 +665,10 @@ class Theme_Upgrader extends WP_Upgrader {
 }
 
 class WP_Filesystem_Direct {
+	public function is_writable( string $path ): bool {
+		return true;
+	}
+
 	public function mkdir( string $path, int|false $chmod = false, string|false $chown = false, string|false $chgrp = false ): bool {
 		return true;
 	}

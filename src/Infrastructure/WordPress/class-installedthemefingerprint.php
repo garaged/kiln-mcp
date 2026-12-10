@@ -55,7 +55,7 @@ final class InstalledThemeFingerprint {
 			return null;
 		}
 		$expected = rtrim( $root_path, '/' ) . '/' . $stylesheet;
-		return $expected === realpath( $directory ) ? $expected : null;
+		return realpath( $directory ) === $expected ? $expected : null;
 	}
 
 	/**

@@ -60,7 +60,7 @@ final class ThemeZipUpdateRecovery {
 		$manifest = wp_json_encode( $record );
 
 		if ( self::pending( $private_directory ) || false === $manifest
-			|| $original !== InstalledThemeFingerprint::calculate( $directory )
+			|| InstalledThemeFingerprint::calculate( $directory ) !== $original
 			|| ! $filesystem->mkdir( $slot, 0700 ) ) {
 			return null;
 		}
@@ -72,7 +72,7 @@ final class ThemeZipUpdateRecovery {
 			|| ! $filesystem->mkdir( $slot . '/original', 0700 )
 			|| true !== copy_dir( $directory, $slot . '/original' )
 			|| ! $recovery->verified()
-			|| $original !== InstalledThemeFingerprint::calculate( $directory ) ) {
+			|| InstalledThemeFingerprint::calculate( $directory ) !== $original ) {
 			$recovery->discard();
 			return null;
 		}
@@ -87,7 +87,7 @@ final class ThemeZipUpdateRecovery {
 	 */
 	public function verified(): bool {
 		clearstatcache( true, $this->slot );
-		return ! is_link( $this->slot ) && $this->original === InstalledThemeFingerprint::calculate( $this->slot . '/original' );
+		return ! is_link( $this->slot ) && InstalledThemeFingerprint::calculate( $this->slot . '/original' ) === $this->original;
 	}
 
 	/**
@@ -109,7 +109,7 @@ final class ThemeZipUpdateRecovery {
 
 		return $this->filesystem->mkdir( $this->directory, FS_CHMOD_DIR )
 			&& true === copy_dir( $this->slot . '/original', $this->directory )
-			&& $this->original === InstalledThemeFingerprint::calculate( $this->directory );
+			&& InstalledThemeFingerprint::calculate( $this->directory ) === $this->original;
 	}
 
 	/**
