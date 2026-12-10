@@ -599,6 +599,8 @@ function wp_handle_upload( array $file, array $overrides = array(), string|null 
 
 
 class Automatic_Upgrader_Skin {
+	/** @var array<string, mixed>|string|bool|WP_Error */
+	public array|string|bool|WP_Error $result = false;
 }
 
 class WP_Upgrader {

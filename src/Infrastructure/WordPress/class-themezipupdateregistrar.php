@@ -182,7 +182,8 @@ final class ThemeZipUpdateRegistrar {
 			return $this->deny( 'snapshot_unavailable', 'kiln_theme_effect_failed' );
 		}
 
-		$upgrader = new \Theme_Upgrader( new \Automatic_Upgrader_Skin() );
+		$skin     = new \Automatic_Upgrader_Skin();
+		$upgrader = new \Theme_Upgrader( $skin );
 		if ( ! self::file_modifications_allowed() || ! current_user_can( 'update_themes' ) || ! current_user_can( 'edit_theme_options' )
 			|| ! $preflight->matches_locked( $request ) || ThemeNativeBackupGuard::collides( $content, $request->target )
 			|| self::has_maintenance_marker( $maintenance )
@@ -192,7 +193,8 @@ final class ThemeZipUpdateRegistrar {
 				: $this->deny( 'snapshot_cleanup_failed', 'kiln_theme_recovery_pending' );
 		}
 
-		$updated = self::native_update( $upgrader, $request, $package, $expected, $content );
+		// A post-install filter can set the skin result to an error after core records success.
+		$updated = self::native_update( $upgrader, $request, $package, $expected, $content ) && is_array( $skin->result );
 		clearstatcache( true, $maintenance );
 		if ( $affects_frontend && is_file( $maintenance ) && ! is_link( $maintenance ) ) {
 			$upgrader->maintenance_mode( false );
@@ -240,6 +242,7 @@ final class ThemeZipUpdateRegistrar {
 	 *
 	 * @param string $path WordPress maintenance marker.
 	 * @return bool Whether another operation may already be using the marker.
+	 * @phpstan-impure
 	 */
 	private static function has_maintenance_marker( string $path ): bool {
 		clearstatcache( true, $path );
