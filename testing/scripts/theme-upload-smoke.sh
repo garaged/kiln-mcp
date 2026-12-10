@@ -733,3 +733,5 @@ done
 m14_clear_recovery
 m14_case external-active-change "$m14_artifact_3" "$m14_digest_3"
 m14_clear_recovery
+m14_case restore-refused "$m14_artifact_2" "$m14_digest_2"
+m14_clear_recovery

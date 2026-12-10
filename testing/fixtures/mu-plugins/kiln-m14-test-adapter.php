@@ -132,7 +132,7 @@ add_action( 'admin_post_kiln_test_zip_update', static function () {
 			$operator = get_current_user_id();
 			wp_set_current_user( get_user_by( 'login', 'kiln-editor' )->ID );
 			try {
-				$expect_error( $ability->execute( $input ), 'kiln_theme_denied' );
+				$expect_error( $ability->execute( $input ), 'ability_invalid_permissions' );
 			} finally {
 				wp_set_current_user( $operator );
 			}
@@ -148,7 +148,7 @@ add_action( 'admin_post_kiln_test_zip_update', static function () {
 			$policy = static fn() => false;
 			add_filter( 'file_mod_allowed', $policy, PHP_INT_MAX );
 			try {
-				$expect_error( $ability->execute( $input ), 'kiln_theme_denied' );
+				$expect_error( $ability->execute( $input ), 'ability_invalid_permissions' );
 			} finally {
 				remove_filter( 'file_mod_allowed', $policy, PHP_INT_MAX );
 			}
@@ -180,6 +180,10 @@ add_action( 'admin_post_kiln_test_zip_update', static function () {
 				if ( 'byte-mismatch' === $mode && ! is_wp_error( $result ) ) {
 					file_put_contents( $path . '/assets/theme.css', 'unexpected bytes' );
 				}
+				if ( 'restore-refused' === $mode && ! is_wp_error( $result )
+					&& ! chmod( $path . '/assets/theme.css', 0000 ) ) {
+					throw new RuntimeException( 'restore-refusal-fixture' );
+				}
 				return $result;
 			};
 			add_filter( 'upgrader_install_package_result', $fault, PHP_INT_MAX );
@@ -199,7 +203,7 @@ add_action( 'admin_post_kiln_test_zip_update', static function () {
 					|| file_exists( $backup ) || file_exists( $slot ) || $observed['active'] !== get_stylesheet() ) {
 					throw new RuntimeException( 'verified-update-failed-' . ( is_wp_error( $result ) ? $result->get_error_code() : 'result' ) );
 				}
-			} elseif ( in_array( $mode, array( 'recovery-unverified', 'external-active-change' ), true ) ) {
+			} elseif ( in_array( $mode, array( 'recovery-unverified', 'external-active-change', 'restore-refused' ), true ) ) {
 				$expect_error( $result, 'kiln_theme_recovery_failed' );
 				if ( ! is_file( $slot . '/update.json' )
 					|| $observed['installed_identity'] !== InstalledThemeFingerprint::calculate( $slot . '/original' )
@@ -209,7 +213,12 @@ add_action( 'admin_post_kiln_test_zip_update', static function () {
 					throw new RuntimeException( 'private-recovery-not-preserved' );
 				}
 				$expect_error( $ability->execute( $input ), 'kiln_theme_recovery_pending' );
-				if ( 'external-active-change' === $mode ) {
+				if ( 'restore-refused' === $mode ) {
+					clearstatcache( true, $path . '/assets/theme.css' );
+					if ( is_readable( $path . '/assets/theme.css' ) || 0 !== $checks ) {
+						throw new RuntimeException( 'unsafe-tree-overwritten' );
+					}
+				} elseif ( 'external-active-change' === $mode ) {
 					if ( 'kiln-mcp-theme-third' !== get_stylesheet() || $observed['expected_identity'] !== InstalledThemeFingerprint::for_stylesheet( $target ) ) {
 						throw new RuntimeException( 'outside-active-state-overwritten' );
 					}
@@ -234,6 +243,9 @@ add_action( 'admin_post_kiln_test_zip_update', static function () {
 		$status = 'M14_UPDATE_FIXTURE_FAILED-' . $error->getMessage();
 	} finally {
 		remove_filter( 'pre_http_request', $probe, 10 );
+		if ( 'restore-refused' === $mode && is_file( $path . '/assets/theme.css' ) ) {
+			chmod( $path . '/assets/theme.css', 0644 );
+		}
 		if ( $active_mode ) {
 			switch_theme( $previous );
 		}

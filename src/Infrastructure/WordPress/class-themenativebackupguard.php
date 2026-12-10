@@ -36,7 +36,7 @@ final class ThemeNativeBackupGuard {
 	 * @return string|null Exact backup location or refusal.
 	 */
 	public static function path( string $content, string $stylesheet ): ?string {
-		if ( '' === $content || is_link( $content ) || 1 !== preg_match( '/\\A[a-z0-9][a-z0-9_-]{0,99}\\z/D', $stylesheet ) ) {
+		if ( '' === $content || 1 !== preg_match( '/\\A[a-z0-9][a-z0-9_-]{0,99}\\z/D', $stylesheet ) ) {
 			return null;
 		}
 		$path = rtrim( $content, '/' );

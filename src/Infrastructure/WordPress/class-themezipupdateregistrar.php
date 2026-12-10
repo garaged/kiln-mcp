@@ -136,7 +136,7 @@ final class ThemeZipUpdateRegistrar {
 		$root      = defined( 'ABSPATH' ) ? constant( 'ABSPATH' ) : null;
 		$directory = InstalledThemeFingerprint::directory( $request->target );
 		$private   = $this->artifact_store->private_directory();
-		if ( ! is_string( $content ) || ! is_string( $root ) || '' === $root || null === $private || null === $directory
+		if ( ! is_string( $content ) || is_link( $content ) || ! is_string( $root ) || '' === $root || null === $private || null === $directory
 			|| null === $request->artifact_id || null === $request->installed_identity ) {
 			return $this->deny( 'artifact_or_state_unavailable', 'kiln_theme_not_admitted' );
 		}
@@ -146,7 +146,7 @@ final class ThemeZipUpdateRegistrar {
 		$backup      = ThemeNativeBackupGuard::path( $content, $request->target );
 		$maintenance = $root . '.maintenance';
 		if ( null === $backup || file_exists( $backup ) || is_link( $backup )
-			|| file_exists( $maintenance ) || is_link( $maintenance ) ) {
+			|| self::has_maintenance_marker( $maintenance ) ) {
 			return $this->deny( 'existing_theme_backup_or_maintenance', 'kiln_theme_effect_failed' );
 		}
 		if ( ! ThemeUpgraderLoader::load() || 'direct' !== get_filesystem_method( array(), $content )
@@ -185,7 +185,7 @@ final class ThemeZipUpdateRegistrar {
 		$upgrader = new \Theme_Upgrader( new \Automatic_Upgrader_Skin() );
 		if ( ! self::file_modifications_allowed() || ! current_user_can( 'update_themes' ) || ! current_user_can( 'edit_theme_options' )
 			|| ! $preflight->matches_locked( $request ) || ThemeNativeBackupGuard::collides( $content, $request->target )
-			|| file_exists( $maintenance ) || is_link( $maintenance )
+			|| self::has_maintenance_marker( $maintenance )
 			|| ! $this->approval_store->consume_zip_update( $request ) ) {
 			return $recovery->discard()
 				? $this->deny( 'approval_or_state_unavailable', 'kiln_theme_approval_unavailable' )
@@ -193,6 +193,7 @@ final class ThemeZipUpdateRegistrar {
 		}
 
 		$updated = self::native_update( $upgrader, $request, $package, $expected, $content );
+		clearstatcache( true, $maintenance );
 		if ( $affects_frontend && is_file( $maintenance ) && ! is_link( $maintenance ) ) {
 			$upgrader->maintenance_mode( false );
 		}
@@ -218,7 +219,7 @@ final class ThemeZipUpdateRegistrar {
 			return $this->deny( 'active_stylesheet_changed', 'kiln_theme_recovery_failed' );
 		}
 		if ( InstalledThemeFingerprint::for_stylesheet( $request->target ) !== $request->installed_identity ) {
-			if ( ! $recovery->restore() ) {
+			if ( ThemeFrontendHealth::current_stylesheet() !== $active || ! $recovery->restore() ) {
 				return $this->deny( 'snapshot_restore_failed', 'kiln_theme_recovery_failed' );
 			}
 			wp_clean_themes_cache( false );
@@ -232,6 +233,17 @@ final class ThemeZipUpdateRegistrar {
 		}
 
 		return $this->deny( 'update_failed_original_verified', 'kiln_theme_update_restored' );
+	}
+
+	/**
+	 * Checks for a maintenance marker, including a dangling link.
+	 *
+	 * @param string $path WordPress maintenance marker.
+	 * @return bool Whether another operation may already be using the marker.
+	 */
+	private static function has_maintenance_marker( string $path ): bool {
+		clearstatcache( true, $path );
+		return file_exists( $path ) || is_link( $path );
 	}
 
 	/**

@@ -684,13 +684,16 @@ class WP_Filesystem_Direct {
 
 /** @param array<string, mixed>|false $args Filesystem credentials. */
 function WP_Filesystem( array|false $args = false, string|false $context = false, bool $allow_relaxed_file_ownership = false ): ?bool {
+	if ( '' === $context ) {
+		return null;
+	}
 	$GLOBALS['wp_filesystem'] = new WP_Filesystem_Direct();
 	return true;
 }
 
 /** @param string[] $skip_list Excluded files. */
-function copy_dir( string $from, string $to, array $skip_list = array() ): bool|WP_Error {
-	return true;
+function copy_dir( string $from, string $to, array $skip_list = array() ): true|WP_Error {
+	return '' === $from || '' === $to ? new WP_Error( 'invalid_directory' ) : true;
 }
 
 function wp_clean_themes_cache( bool $clear_update_cache = true ): void {
@@ -698,9 +701,22 @@ function wp_clean_themes_cache( bool $clear_update_cache = true ): void {
 
 /** @param callable $callback Action callback. */
 function remove_action( string $hook_name, callable $callback, int $priority = 10 ): bool {
-	return true;
+	$actions = $GLOBALS['kiln_mcp_test_actions'] ?? array();
+	if ( ! is_array( $actions ) ) {
+		return false;
+	}
+	foreach ( $actions as $key => $action ) {
+		if ( is_array( $action ) && ( $action['hook'] ?? null ) === $hook_name
+			&& ( $action['callback'] ?? null ) === $callback && ( $action['priority'] ?? null ) === $priority ) {
+			unset( $actions[ $key ] );
+			$GLOBALS['kiln_mcp_test_actions'] = $actions;
+			return true;
+		}
+	}
+	return false;
 }
 
+/** @param int<1, max> $depth Maximum nesting depth. */
 function wp_json_encode( mixed $value, int $flags = 0, int $depth = 512 ): string|false {
 	return json_encode( $value, $flags, $depth );
 }
