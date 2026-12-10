@@ -27,6 +27,19 @@ final class InstalledThemeFingerprint {
 	 * @return string|null Content identity or refusal.
 	 */
 	public static function for_stylesheet( string $stylesheet ): ?string {
+		$directory = self::directory( $stylesheet );
+		return null === $directory ? null : self::calculate( $directory );
+	}
+
+	/**
+	 * Resolves exactly one immediate child of the WordPress theme root.
+	 *
+	 * Callers still validate the tree contents before copying or deleting it.
+	 *
+	 * @param string $stylesheet Validated theme stylesheet.
+	 * @return string|null Local theme path or refusal.
+	 */
+	public static function directory( string $stylesheet ): ?string {
 		if ( 1 !== preg_match( '/\\A[a-z0-9][a-z0-9_-]{0,99}\\z/D', $stylesheet ) ) {
 			return null;
 		}
@@ -37,12 +50,12 @@ final class InstalledThemeFingerprint {
 		}
 		$root_path = realpath( $root );
 		$directory = $theme->get_stylesheet_directory();
-		$resolved  = realpath( $directory );
-		if ( false === $root_path || false === $resolved || is_link( $directory )
-			|| rtrim( $root_path, '/' ) . '/' . $stylesheet !== $resolved ) {
+		clearstatcache( true, $directory );
+		if ( false === $root_path || is_link( $directory ) ) {
 			return null;
 		}
-		return self::calculate( $directory );
+		$expected = rtrim( $root_path, '/' ) . '/' . $stylesheet;
+		return $expected === realpath( $directory ) ? $expected : null;
 	}
 
 	/**

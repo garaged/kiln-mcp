@@ -37,7 +37,6 @@ if [ -z "$nonce" ]; then
 fi
 
 # Exercise exact ZIP-update approval storage in disposable WordPress options.
-# No M14 update ability is registered by this storage test.
 wp eval --allow-root --path=/var/www/html '
 $store = new \KilnMcp\Infrastructure\WordPress\ThemeApprovalStore();
 $target = "kiln-approval-fixture";
@@ -186,7 +185,7 @@ fi
 run_mcp_zip_test() {
 if ! KILN_HTTP_PASSWORD="$http_password" KILN_HTTP_ACTIVE="$active_theme" \
   KILN_HTTP_ARTIFACT="$artifact" KILN_HTTP_DIGEST="$digest" KILN_HTTP_TOKEN="$token" \
-  KILN_HTTP_MODE="${KILN_HTTP_MODE:-normal}" \
+  KILN_HTTP_MODE="${KILN_HTTP_MODE:-normal}" KILN_HTTP_INSTALLED="${KILN_HTTP_INSTALLED:-}" \
   KILN_HTTP_INJECT_FAILURE="${KILN_HTTP_INJECT_FAILURE:-0}" php <<'PHP'
 <?php
 declare(strict_types=1);
@@ -276,11 +275,16 @@ try {
         }
         exit(0);
     }
+    $update = 'update' === getenv('KILN_HTTP_MODE');
+    if ($update) {
+        $arguments['installed_identity'] = getenv('KILN_HTTP_INSTALLED');
+    }
+    $tool = $update ? 'kiln-update-uploaded-theme' : 'kiln-install-uploaded-theme';
     $injected_failure = '1' === getenv('KILN_HTTP_INJECT_FAILURE');
     foreach ($injected_failure ? array(2) : array(2, 3) as $id) {
         list($body) = m13_http_request(array(
             'jsonrpc' => '2.0', 'id' => $id, 'method' => 'tools/call',
-            'params' => array('name' => 'kiln-install-uploaded-theme', 'arguments' => $arguments),
+            'params' => array('name' => $tool, 'arguments' => $arguments),
         ), $auth, $session);
         $response = json_decode($body, true, 512, JSON_THROW_ON_ERROR);
         $result = $response['result'] ?? array();
@@ -298,6 +302,7 @@ try {
             true === ($result['isError'] ?? false)
             || 'kiln-upload-fixture' !== ($result['structuredContent']['stylesheet'] ?? null)
             || getenv('KILN_HTTP_DIGEST') !== ($result['structuredContent']['identity'] ?? null)
+            || ($update && !preg_match('/\A[a-f0-9]{64}\z/D', $result['structuredContent']['installed_identity'] ?? ''))
         )) {
             throw new RuntimeException('M13 MCP HTTP ZIP install failed.');
         }
@@ -311,7 +316,7 @@ try {
 }
 PHP
 then
-  echo "M13 authenticated MCP HTTP ZIP installation failed." >&2
+  echo "Authenticated MCP HTTP theme ZIP operation failed." >&2
   exit 1
 fi
 }
@@ -459,7 +464,7 @@ if ! grep -q 'PREFLIGHT_ACTIVE_CHANGE_REJECTED' "$work/update-preview-active-cha
   exit 1
 fi
 
-unset http_password token
+unset token
 
 # Expire the retained fixture, then prove the next valid upload prunes its bytes.
 curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -b "$work/cookies" \
@@ -638,3 +643,93 @@ if ! grep -q 'NATIVE_ZIP_RECOVERY_PASSED' "$work/native-zip-recovery"; then
 fi
 echo "Native local ZIP update and temporary backup restoration passed."
 
+
+# Retain distinct scanned ZIPs for a real MCP update and active-theme recovery.
+m14_retain() {
+  version="$1"
+  php -r '
+  $zip = new ZipArchive();
+  $root = "kiln-upload-fixture/";
+  $version = $argv[2];
+  if (true !== $zip->open($argv[1], ZipArchive::CREATE | ZipArchive::OVERWRITE)
+      || !$zip->addFromString($root . "style.css", "/*\nTheme Name: Kiln Upload Fixture\nVersion: $version.0\n*/\n")
+      || !$zip->addFromString($root . "index.php", "4" === $version ? "<?php echo \"Incomplete fixture\";" : "<?php wp_footer();")
+      || !$zip->addFromString($root . "assets/theme.css", "/* fixture version $version */")
+      || !$zip->close()) {
+      exit(1);
+  }
+  ' "$work/m14-$version.zip" "$version"
+  curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -b "$work/cookies" \
+    -F "_wpnonce=$nonce" -F 'kiln_mcp_retain_theme_archive=1' \
+    -F "kiln_mcp_theme_archive=@$work/m14-$version.zip;type=application/zip" \
+    "$base/wp-admin/tools.php?page=kiln-mcp-theme-approvals" -o "$work/m14-retain-$version"
+  grep -q 'Scanned ZIP retained' "$work/m14-retain-$version"
+  sed -nE 's/.*Artifact ID: ([a-f0-9]{32}).*/\1/p' "$work/m14-retain-$version"
+}
+
+m14_artifact_2="$(m14_retain 2)"
+m14_artifact_3="$(m14_retain 3)"
+m14_artifact_4="$(m14_retain 4)"
+m14_digest_2="$(sha256sum "$work/m14-2.zip" | cut -d ' ' -f 1)"
+m14_digest_3="$(sha256sum "$work/m14-3.zip" | cut -d ' ' -f 1)"
+m14_digest_4="$(sha256sum "$work/m14-4.zip" | cut -d ' ' -f 1)"
+
+artifact="$m14_artifact_2"
+digest="$m14_digest_2"
+curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -b "$work/cookies" \
+  --data-urlencode "_wpnonce=$nonce" --data-urlencode 'kiln_mcp_preview_zip_update=1' \
+  --data-urlencode 'kiln_mcp_preview_target=kiln-upload-fixture' \
+  --data-urlencode "kiln_mcp_preview_artifact=$artifact" --data-urlencode "kiln_mcp_preview_digest=$digest" \
+  "$base/wp-admin/tools.php?page=kiln-mcp-theme-approvals" -o "$work/m14-preview"
+binding="$(sed -nE 's/.*ZIP update preview binding \(not an approval\): ([a-f0-9]{64}).*/\1/p' "$work/m14-preview")"
+test -n "$binding"
+request_update_approval "$binding" "$work/m14-approval"
+token="$(sed -nE 's/.*ZIP update approval token: ([a-f0-9]{64}).*/\1/p' "$work/m14-approval")"
+test -n "$token"
+m14_installed="$(wp eval --allow-root --path=/var/www/html 'echo \KilnMcp\Infrastructure\WordPress\InstalledThemeFingerprint::for_stylesheet("kiln-upload-fixture");')"
+test -n "$m14_installed"
+KILN_HTTP_MODE=update KILN_HTTP_INSTALLED="$m14_installed" run_mcp_zip_test
+test "$(cat /var/www/html/wp-content/themes/kiln-upload-fixture/assets/theme.css)" = '/* fixture version 2 */'
+test "$(wp option get stylesheet --allow-root --path=/var/www/html)" = "$active_theme"
+unset http_password token
+
+m14_case() {
+  curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -b "$work/cookies" \
+    --data-urlencode 'action=kiln_test_zip_update' --data-urlencode "_wpnonce=$nonce" \
+    --data-urlencode "mode=$1" --data-urlencode "artifact=$2" --data-urlencode "digest=$3" \
+    "$base/wp-admin/admin-post.php" -o "$work/m14-case"
+  if ! grep -q 'M14_UPDATE_FIXTURE_PASSED' "$work/m14-case"; then
+    echo "M14 $1 failed." >&2
+    grep -o 'M14_UPDATE_FIXTURE_FAILED[^<]*' "$work/m14-case" | head -n 1 >&2 || true
+    exit 1
+  fi
+  echo "M14 $1 passed."
+}
+
+m14_clear_recovery() {
+  curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -b "$work/cookies" \
+    --data-urlencode 'action=kiln_test_zip_recovery_cleanup' --data-urlencode "_wpnonce=$nonce" \
+    "$base/wp-admin/admin-post.php" -o "$work/m14-cleanup"
+  grep -q 'M14_RECOVERY_EVIDENCE_CLEARED' "$work/m14-cleanup"
+}
+
+for scenario in refusals native-failure byte-mismatch active; do
+  m14_case "$scenario" "$m14_artifact_3" "$m14_digest_3"
+done
+m14_case active-parent "$m14_artifact_2" "$m14_digest_2"
+m14_case broken-frontend "$m14_artifact_4" "$m14_digest_4"
+m14_case recovery-unverified "$m14_artifact_3" "$m14_digest_3"
+m14_case interrupted "$m14_artifact_3" "$m14_digest_3"
+curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -b "$work/cookies" \
+  "$base/wp-admin/tools.php?page=kiln-mcp-status" -o "$work/m14-pending-status"
+grep -q 'A private theme update recovery record needs operator attention.' "$work/m14-pending-status"
+for path in /opt/kiln-private/theme-update-recovery /theme-update-recovery; do
+  curl -sS --connect-to "127.0.0.1:$port:wordpress:80" "$base$path/update.json" -o "$work/m14-private-http"
+  if grep -q 'original_identity' "$work/m14-private-http"; then
+    echo "M14 recovery manifest was served over HTTP." >&2
+    exit 1
+  fi
+done
+m14_clear_recovery
+m14_case external-active-change "$m14_artifact_3" "$m14_digest_3"
+m14_clear_recovery

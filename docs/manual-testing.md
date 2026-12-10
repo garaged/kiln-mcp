@@ -244,63 +244,39 @@ exercise its signed probe hooks; file modification prohibitions and ownership
 remain unchanged. This fixture does not validate production
 configuration, real certificates, server aliases or database topology.
 
-## M14 request contract regression
+## M14 custom-theme ZIP update
 
-Automated request-contract tests verify that a ZIP installation request refuses
-null, non-string, malformed, and missing artifact IDs. This boundary check does
-not implement or manually validate the M14 update action.
+Run on the disposable browser stack in Rancher Desktop with no production data.
+Use distinct, verified ZIP releases of an installed custom test theme. Keep the
+original archive and note the installed stylesheet and active stylesheet.
 
-## Native backup collision regression
+1. Run `make container-test` and follow with `make container-manual-up`.
+2. In **Tools → Kiln theme approvals**, retain the new ZIP. Use its artifact ID
+   and SHA-256 with the installed stylesheet to preview the update. Check an
+   incorrect digest or mismatched theme root is refused. Enter the confirmed
+   binding and issue a one-time ZIP update approval.
+3. Call `kiln-update-uploaded-theme` on the connected MCP server. Supply
+   `target`, `artifact_id`, `identity` (ZIP SHA-256), `installed_identity`
+   (the previous content digest shown by the admin), `expected_active_stylesheet`
+   and `approval_token`. Check the returned `installed_identity` matches a new
+   content inspection. Compare at least one changed nested file with the verified
+   ZIP and check the prior release's obsolete files are absent.
+4. Replay the same request and confirm refusal. Issue a fresh approval after
+   previewing a second release, change a fixture file without changing its
+   version, and check the stale request is refused without applying the ZIP.
+5. Repeat a successful update with the fixture active, including a normal frontend
+   request after the update. On the disposable fixture only, try a scanned release
+   that omits its frontend footer. Check the update reports verified restoration,
+   the original content digest and bytes are back, and the original frontend
+   works.
+6. Review **Tools → Kiln MCP status** for direct access, WordPress file policy
+   and the selected Kiln profile. The hardened smoke test verifies the read-only
+   tool list. The mutable test verifies refusal for unsupported transports and
+   reports recovery requiring operator attention without disclosing paths.
+7. Run `make container-down` after recording the branch SHA, tested ZIP digests
+   and results.
 
-In a disposable WordPress environment, container CI creates a same-theme native
-temporary backup before an approved official catalog update. The update must be
-refused without consuming the approval or changing the backup. This direct
-filesystem regression does not establish SSH/FTP behavior or M14 recovery.
-
-## M14 ZIP update request contract
-
-The disposable WordPress test compares a retained ZIP’s expected tree digest
-with the native installation of that ZIP, including a nested file.
-
-Automated tests cover the distinct ZIP update request, its exact field set,
-and refusal of changed ZIP and installed-tree identities in approval matching.
-Disposable WordPress tests cover locked request revalidation and lock contention,
-as well as persisted one-time approval consumption,
-changed bindings and replay. The action is not yet exposed to administrators or registered as an effect.
-
-## M14 ZIP update approval
-
-In the ZIP update form, enter the same target, artifact ID and ZIP digest used
-to obtain a preview. Paste its binding in **Preview binding to approve** and
-select **Issue ZIP update approval**. Verify the notice includes a one-time
-token, installed identity and active stylesheet. An incorrect binding must be
-refused without issuing a token.
-
-## M14 ZIP update preview
-
-On a disposable site, retain a scanned ZIP whose root matches an installed
-fixture theme. In **Tools → Kiln theme approvals**, use **Preview ZIP update
-binding** with the stylesheet, artifact ID and digest. Confirm the page returns
-a binding and says it is not an approval. An incorrect digest, mismatched root,
-missing target, expired artifact, or unsafe theme tree must be refused. The
-preview changes neither the theme nor approval records and refuses an observed
-active-theme change during inspection; it does not update a
-package or establish recovery.
-
-## M14 installed theme content identity
-
-In a disposable site, open **Tools → Kiln theme approvals**, enter an installed
-stylesheet under **Inspect installed theme identity**, and confirm the response
-contains only a 64-character content digest. Change a fixture theme file without
-changing its version and confirm a new digest is shown. An unknown stylesheet
-or unsafe tree must be refused. This inspection does not perform an update or
-prove recovery.
-
-## M14 operator theme-file status
-
-In **Tools → Kiln MCP status**, inspect **Theme file access**. A read-only
-profile, WordPress file-modification policy or missing theme-update capability
-should be reported as blocked. If WordPress selects direct access, the status
-should indicate that permissions and recovery checks still determine whether an
-update can proceed. It must not show paths, connection details or credentials.
-This check does not establish that the M14 ZIP-update ability is implemented.
+The container tests also cover active-parent updates, native failure,
+unexpected installed bytes, backup collisions, lock contention, insufficient
+capability, changed artifacts, unverified recovery, a retained slot across
+requests, and an independently changed active stylesheet.

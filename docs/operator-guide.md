@@ -45,3 +45,28 @@ Never use the disposable container test credentials, expose a development endpoi
 5. If the plugin behaves unexpectedly, deactivate it, restore the prior verified Kiln ZIP, and remove/revoke the affected client credential. Kiln does not perform automatic rollback.
 
 MCP tool grants and WordPress policy remain WordPress-controlled; never treat a successful status view as authorization for a tool effect.
+
+## Custom theme ZIP update recovery
+
+ZIP updates use one single-site WordPress installation, direct filesystem
+access and the configured private artifact directory. Native theme updates
+obey WordPress file modification policy. A fresh preview and a one-time local
+approval are required for each attempt.
+
+If Kiln reports verified restoration, the previous theme files passed the
+content check and, where applicable, the active frontend passed the health
+probe. If Kiln reports pending or failed recovery, inspect the site through
+your trusted host administration channel. The private artifact directory may
+contain `theme-update-recovery/update.json` with the target, original and
+candidate digests and the recorded active stylesheet, plus the original tree
+under `original`. A process can stop while copying that tree, so verify it
+against the original digest before using it. WordPress may also have its own
+temporary backup.
+
+Preserve the private record and available backups while resolving the incident.
+Verify the installed bytes, active stylesheet and frontend independently. Use
+the host's established restore procedure if the installed theme is broken or
+the private copy is incomplete. After recovery is verified, securely move the
+private slot out of the artifact directory and resolve any leftover WordPress
+temporary backup. Confirm the recovery notice clears in **Tools → Kiln MCP
+status**, then generate a fresh preview and approval for any next attempt.

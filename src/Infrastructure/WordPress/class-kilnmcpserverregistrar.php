@@ -159,6 +159,7 @@ final class KilnMcpServerRegistrar {
 			'kiln/trash-post',
 			'kiln/update-page-draft',
 			'kiln/update-theme',
+			'kiln/update-uploaded-theme',
 			'kiln/update-post-draft',
 		);
 	}

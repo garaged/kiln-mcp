@@ -307,7 +307,7 @@ final class ThemeApprovalPage {
 		$digest    = filter_input( INPUT_POST, 'kiln_mcp_preview_digest', FILTER_UNSAFE_RAW );
 		$confirmed = filter_input( INPUT_POST, 'kiln_mcp_confirm_binding', FILTER_UNSAFE_RAW );
 		$notice    = null;
-		if ( current_user_can( 'update_themes' ) && wp_is_file_mod_allowed( 'capability_update_themes' )
+		if ( current_user_can( 'update_themes' ) && ThemeZipUpdateRegistrar::file_modifications_allowed() && ! is_multisite()
 			&& is_string( $target ) && is_string( $id ) && is_string( $digest )
 			&& is_string( $confirmed ) && 1 === preg_match( '/\\A[a-f0-9]{64}\\z/D', $confirmed ) ) {
 			try {
@@ -339,7 +339,7 @@ final class ThemeApprovalPage {
 		$state = ( new ThemeZipUpdatePreflight( $this->artifact_store ) )->inspect_locked( $target, $id, $digest );
 		if ( null === $state || ! hash_equals( $state['binding'], $confirmed )
 			|| ! current_user_can( 'update_themes' ) || ! current_user_can( 'edit_theme_options' )
-			|| ! wp_is_file_mod_allowed( 'capability_update_themes' ) ) {
+			|| ! ThemeZipUpdateRegistrar::file_modifications_allowed() || is_multisite() ) {
 			return null;
 		}
 

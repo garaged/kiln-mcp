@@ -60,8 +60,8 @@ final class OperatorStatusPage {
 		);
 		$read_only       = defined( 'KILN_MCP_READ_ONLY' ) && true === constant( 'KILN_MCP_READ_ONLY' );
 		$file_mods       = ( ! defined( 'DISALLOW_FILE_MODS' ) || ! constant( 'DISALLOW_FILE_MODS' ) )
-			&& wp_is_file_mod_allowed( 'theme' );
-		$can_update      = current_user_can( 'update_themes' );
+			&& wp_is_file_mod_allowed( 'capability_update_themes' );
+		$can_update      = current_user_can( 'update_themes' ) && current_user_can( 'edit_theme_options' );
 		$method          = null;
 		if ( ! $read_only && $file_mods && $can_update && function_exists( 'get_filesystem_method' ) ) {
 			try {
@@ -70,7 +70,15 @@ final class OperatorStatusPage {
 				$method = null;
 			}
 		}
-		$statuses[] = self::theme_file_status( $read_only, $file_mods, $can_update, $method );
+		$statuses[] = self::theme_file_status( $read_only, $file_mods, $can_update, $method, is_multisite() );
+		$private    = ( new ThemeArtifactStore() )->private_directory();
+		if ( null !== $private && ThemeZipUpdateRecovery::pending( $private ) ) {
+			$statuses[] = array(
+				'label' => __( 'Theme update recovery', 'kiln-mcp' ),
+				'state' => 'blocked',
+				'value' => __( 'A private theme update recovery record needs operator attention.', 'kiln-mcp' ),
+			);
+		}
 		?>
 		<div class="wrap">
 			<h1><?php esc_html_e( 'Kiln MCP status', 'kiln-mcp' ); ?></h1>
@@ -155,9 +163,10 @@ final class OperatorStatusPage {
 	 * @param bool        $file_mods WordPress permits file modifications.
 	 * @param bool        $can_update Current administrator may update themes.
 	 * @param string|null $method WordPress filesystem method, if available.
+	 * @param bool        $multisite Whether this site shares themes across a network.
 	 * @return array{label: string, state: string, value: string} Safe status.
 	 */
-	public static function theme_file_status( bool $read_only, bool $file_mods, bool $can_update, ?string $method ): array {
+	public static function theme_file_status( bool $read_only, bool $file_mods, bool $can_update, ?string $method, bool $multisite = false ): array {
 		$state = 'blocked';
 		if ( $read_only ) {
 			$value = __( 'Kiln is in read-only mode; theme file changes are disabled.', 'kiln-mcp' );
@@ -165,12 +174,13 @@ final class OperatorStatusPage {
 			$value = __( 'WordPress policy disables file modifications.', 'kiln-mcp' );
 		} elseif ( ! $can_update ) {
 			$value = __( 'Your WordPress account cannot update themes.', 'kiln-mcp' );
+		} elseif ( $multisite ) {
+			$value = __( 'ZIP updates require a single WordPress site for frontend verification.', 'kiln-mcp' );
 		} elseif ( 'direct' === $method ) {
 			$state = 'check';
 			$value = __( 'WordPress selected direct file access; update readiness still depends on permissions and recovery checks.', 'kiln-mcp' );
 		} else {
-			$state = 'check';
-			$value = __( 'The filesystem connection could not be confirmed for Kiln theme updates.', 'kiln-mcp' );
+			$value = __( 'WordPress direct file access is unavailable for Kiln ZIP updates.', 'kiln-mcp' );
 		}
 
 		return array(

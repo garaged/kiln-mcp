@@ -42,7 +42,10 @@ WordPress temporary backup cleanup and shutdown semantics shall be accounted
 for explicitly. A reported successful recovery requires evidence of restored
 files and, where applicable, a healthy frontend. Lost processes, noncooperating
 filesystem changes, external aliases, and broken site backups are not covered
-by this guarantee. Preserve an unverified backup for operator inspection.
+by this guarantee. Preserve an unverified private backup for operator inspection.
+A recovery slot surviving a request shall block further ZIP updates until an
+operator resolves it. Only single-site WordPress installations are admitted so
+that every active frontend affected by the update can be verified.
 
 ## REQ-M14-004 — redacted compatibility diagnostics
 
@@ -51,6 +54,7 @@ profile, WordPress policy, and supported filesystem transport admit native
 theme file changes. Do not return filesystem paths, credentials, remote hosts,
 source, package URLs, stack traces, or secret values. Never force a filesystem
 method, request credentials through MCP, or bypass `DISALLOW_FILE_MODS`.
+The ZIP update requires WordPress to select direct filesystem access.
 
 ## REQ-M14-005 — validation
 

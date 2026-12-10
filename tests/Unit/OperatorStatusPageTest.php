@@ -61,7 +61,8 @@ final class OperatorStatusPageTest extends TestCase {
 		self::assertStringContainsString( 'still depends', $direct['value'] );
 
 		$other = OperatorStatusPage::theme_file_status( false, true, true, 'ssh2:secret@host.example/path' );
-		self::assertSame( 'check', $other['state'] );
+		self::assertSame( 'blocked', $other['state'] );
+		self::assertSame( 'blocked', OperatorStatusPage::theme_file_status( false, true, true, 'direct', true )['state'] );
 		self::assertStringNotContainsString( 'secret', serialize( $other ) );
 		self::assertStringNotContainsString( 'host.example', serialize( $other ) );
 		self::assertSame( $other, OperatorStatusPage::theme_file_status( false, true, true, null ) );
