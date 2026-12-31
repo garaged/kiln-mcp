@@ -24,8 +24,10 @@ sort($actual);
 if ($actual !== \KilnMcp\Infrastructure\WordPress\KilnMcpServerRegistrar::read_ability_names()) {
     throw new RuntimeException("Hardened ability registry differs from the read-only allow-list.");
 }
-if (file_exists(WP_CONTENT_DIR . "/mu-plugins/kiln-mcp-test-http-auth.php")) {
-    throw new RuntimeException("Insecure HTTP authentication fixture survived.");
+foreach (array("kiln-mcp-test-http-auth.php", "kiln-m13-test-adapter.php", "kiln-m14-test-adapter.php") as $fixture) {
+    if (file_exists(WP_CONTENT_DIR . "/mu-plugins/" . $fixture)) {
+        throw new RuntimeException("Mutable test fixture survived in the hardened profile.");
+    }
 }
 '
 

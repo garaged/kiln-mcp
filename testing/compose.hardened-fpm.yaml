@@ -40,7 +40,7 @@ services:
       - |
         sh /opt/kiln/scripts/bootstrap-wordpress.sh
         wp plugin deactivate mcp-adapter --allow-root --path=/var/www/html
-        rm -f /var/www/html/wp-content/mu-plugins/kiln-mcp-test-http-auth.php /var/www/html/wp-content/mu-plugins/kiln-m13-test-adapter.php
+        rm -f /var/www/html/wp-content/mu-plugins/kiln-mcp-test-http-auth.php /var/www/html/wp-content/mu-plugins/kiln-m13-test-adapter.php /var/www/html/wp-content/mu-plugins/kiln-m14-test-adapter.php
         cp /opt/kiln/fixtures/mu-plugins/kiln-hardened-tls-probe.php /var/www/html/wp-content/mu-plugins/
         sh /opt/kiln/scripts/hardened-profile-setup.sh
         echo "$$KILN_FPM_TEST_SHA  /kiln-input/kiln-mcp.zip" | sha256sum -c -

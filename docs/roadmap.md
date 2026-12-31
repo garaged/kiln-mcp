@@ -23,6 +23,7 @@
 | M11 | Bounded page discovery and read | Safe page planning context before any page authoring | Merged |
 | M12 | Safe page drafting | Create and revise page drafts after page discovery | Merged |
 | M13 | Approval-gated theme management | Install, update, activate, and recover an exact theme safely | Merged; local one-time admin approval; installed, WordPress.org, or local ZIP source; exact action/state binding; health-checked rollback |
+| M14 | Custom-theme ZIP updates | Update an installed custom theme from a scanned local ZIP | Merged; exact approval binding, verified file recovery, and active-frontend health checks |
 
 ## Definition of done
 
@@ -40,4 +41,4 @@ No milestone expands to generic REST forwarding, arbitrary database/filesystem a
 
 ## Current position
 
-Kiln has delivered discovery and controlled authoring through M12. M13 added approval-gated theme installation, update, activation, frontend health verification and rollback, and was merged in PR #14. Synthetic and container acceptance do not authorize production deployment. Theme source access, arbitrary file access, navigation mutation and global-style mutation remain outside the M13 capability.
+Kiln has delivered M0–M14. M13 added approval-gated theme installation, update, activation and rollback in PR #14. M14 added exact custom-theme ZIP updates and verified recovery in PR #16. The packaged installation rehearsal for a hardened profile is in PR #15. The next feature milestone has not been selected.

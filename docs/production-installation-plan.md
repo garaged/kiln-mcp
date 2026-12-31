@@ -23,14 +23,14 @@ and permission relaxation are excluded from this plan.
 With `KILN_MCP_READ_ONLY=true`, Kiln does not register its theme install,
 update, activation, or rollback abilities, and its approval pages are absent.
 The proposed initial profile therefore supports theme discovery but cannot
-perform the M13 theme-management workflow. In addition, disabled WordPress
+perform the M13 theme-management or M14 ZIP-update workflows. In addition, disabled WordPress
 file modifications and non-writable code prevent native file installation or
 updates by the web worker. Enabling M13 effects on this host requires a later,
 explicitly approved design and separate staging evidence; no production
 write path is implied by this initial read-only plan.
 
-**Production deployment remains blocked** until all M13 offline and security
-acceptance gates pass. The merged implementation supports `KILN_MCP_READ_ONLY` set to boolean
+M13 and M14 were merged after their local and CI acceptance. The merged
+implementation supports `KILN_MCP_READ_ONLY` set to boolean
 `true` before Kiln loads: Kiln omits its write and extension abilities and
 uses a fixed MCP read list. CI checks the read-only profile in disposable
 WordPress and a hardened Nginx/PHP-FPM HTTPS fixture, but the actual server and
@@ -39,27 +39,18 @@ not restrict WordPress or other plugins; read operations may write audit
 metadata. Validate any installation method with file modifications disallowed;
 WP-CLI must not be assumed to bypass that setting.
 
-## Future production theme-management decision
+## Production theme-management boundary
 
-The synthetic writable M13 workflow and this server's initial read-only
-profile have different trust boundaries. A future design must choose how a
-specific approved theme change crosses that boundary; the following options
-are candidates for review, not implemented or authorized procedures.
+The general Kiln MCP uses the native WordPress integration as its default.
+M14 supports single-site installations where WordPress selects direct
+filesystem access and theme changes are permitted. The initial Garaged.org
+profile uses root-controlled code and keeps WordPress file modifications
+disabled. An administrator-controlled, reviewed deployment remains the
+available theme-change path for that profile.
 
-| Approach | Value | Main tradeoff |
-| --- | --- | --- |
-| Administrator deploys a separately reviewed theme package | Retains root-controlled code and existing WordPress restrictions | Does not provide unattended MCP installation or updates |
-| Time-limited operator-controlled maintenance window | Could use WordPress-native theme operations during a bounded window | Temporarily weakens file-modification restrictions; other code and concurrent requests may share the window |
-| Narrow privileged deployment companion | Could retain read-only web-worker ownership while admitting selected reviewed effects | Requires a new authenticated, allow-listed interface, package provenance, isolation, audit and recovery design |
-
-Any proposed write-capable design must preserve the one-time approval and
-exact-identity binding, address who can start and stop a change, prevent
-arbitrary code/filesystem/shell execution, handle partial failures and
-concurrent changes, and demonstrate recovery in disposable staging. It must
-also determine how frontend health and rollback work with the chosen
-permissions. Existing M13 tests do not establish any of those new boundaries
-on this server. Rehearsal or selection of an option does not authorize a
-production change.
+A write-capable integration for this hardened host would require a separate
+design and staging evidence for authorization, package identity, isolation,
+recovery and frontend verification.
 
 ## Preconditions
 
@@ -114,7 +105,7 @@ If activation, status, logging, or any smoke check fails:
 5. retain redacted diagnostics and open a corrective change rather than
    retrying in place.
 
-A later, separately approved change may enable selected M13 theme effects in
+A later, separately approved change may enable selected M13 or M14 theme effects in
 production. It must first define its own backup checkpoint, reviewed theme
 artifact, one-time local approval, operator, rollback path, and post-change
 verification. The initial production Kiln deployment requires the read-only profile and

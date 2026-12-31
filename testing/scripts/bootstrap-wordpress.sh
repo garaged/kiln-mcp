@@ -32,15 +32,16 @@ wp theme activate kiln-mcp-theme-context-fixture --allow-root --path="$wp_path"
 mkdir -p "$wp_path/wp-content/mu-plugins"
 cp /opt/kiln/fixtures/mu-plugins/kiln-mcp-test-http-auth.php "$wp_path/wp-content/mu-plugins/"
 cp /opt/kiln/fixtures/mu-plugins/kiln-m13-test-adapter.php "$wp_path/wp-content/mu-plugins/"
+cp /opt/kiln/fixtures/mu-plugins/kiln-m14-test-adapter.php "$wp_path/wp-content/mu-plugins/"
 
 # The hardened release fixture installs the reviewed ZIP only after hardening.
 if [ "${KILN_BOOTSTRAP_DEFER_KILN:-0}" != 1 ]; then
   mkdir -p "$wp_path/wp-content/plugins/kiln-mcp"
   cp -a /opt/kiln/plugin/. "$wp_path/wp-content/plugins/kiln-mcp/"
-  
+
   wp plugin activate kiln-mcp --allow-root --path="$wp_path"
   wp plugin is-active kiln-mcp --allow-root --path="$wp_path"
-  
+
   cp -a /opt/kiln/fixtures/kiln-mcp-extension-fixture "$wp_path/wp-content/plugins/"
   wp plugin activate kiln-mcp-extension-fixture --allow-root --path="$wp_path"
   wp plugin is-active kiln-mcp-extension-fixture --allow-root --path="$wp_path"
