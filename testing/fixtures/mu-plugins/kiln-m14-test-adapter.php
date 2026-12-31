@@ -118,6 +118,24 @@ add_action( 'admin_post_kiln_test_zip_update', static function () {
 			) as $field => $value ) {
 				$expect_error( $ability->execute( array_replace( $input, array( $field => $value ) ) ), 'kiln_theme_not_admitted' );
 			}
+			// A same-version edit after approval must leave the edited bytes and token intact.
+			$nested_path = $path . '/assets/theme.css';
+			$edited_nested = $original_nested . "\n/* changed after approval */";
+			try {
+				if ( strlen( $edited_nested ) !== file_put_contents( $nested_path, $edited_nested ) ) {
+					throw new RuntimeException( 'same-version-edit-fixture' );
+				}
+				$expect_error( $ability->execute( $input ), 'kiln_theme_not_admitted' );
+				if ( $edited_nested !== file_get_contents( $nested_path )
+					|| $original_style !== file_get_contents( $path . '/style.css' )
+					|| ! $approval_available() ) {
+					throw new RuntimeException( 'same-version-edit-or-approval-lost' );
+				}
+			} finally {
+				if ( strlen( $original_nested ) !== file_put_contents( $nested_path, $original_nested ) ) {
+					throw new RuntimeException( 'same-version-edit-fixture-cleanup' );
+				}
+			}
 			$expect_error( ThemeEffectLock::run( static fn() => $ability->execute( $input ) ), 'kiln_theme_effect_failed' );
 			$expect_error( $artifacts->with_lock( static fn() => $ability->execute( $input ) ), 'kiln_theme_effect_failed' );
 

@@ -15,6 +15,7 @@ if (true !== $zip->open($argv[1], ZipArchive::CREATE | ZipArchive::OVERWRITE)) {
 $zip->addFromString("kiln-upload-fixture/style.css", "/* Theme Name: Kiln Upload Fixture */");
 $zip->addFromString("kiln-upload-fixture/index.php", "<?php // fixture");
 $zip->addFromString("kiln-upload-fixture/assets/theme.css", "/* nested fixture */");
+$zip->addFromString("kiln-upload-fixture/assets/obsolete.css", "/* removed in version 2 */");
 $zip->close();
 ' "$work/theme.zip"
 
@@ -305,6 +306,9 @@ try {
             || ($update && !preg_match('/\A[a-f0-9]{64}\z/D', $result['structuredContent']['installed_identity'] ?? ''))
         )) {
             throw new RuntimeException('M13 MCP HTTP ZIP install failed.');
+        }
+        if ($update && 2 === $id) {
+            echo $result['structuredContent']['installed_identity'];
         }
         if (3 === $id && true !== ($result['isError'] ?? false)) {
             throw new RuntimeException('M13 MCP HTTP install replay was not refused.');
@@ -663,7 +667,11 @@ m14_retain() {
     -F "_wpnonce=$nonce" -F 'kiln_mcp_retain_theme_archive=1' \
     -F "kiln_mcp_theme_archive=@$work/m14-$version.zip;type=application/zip" \
     "$base/wp-admin/tools.php?page=kiln-mcp-theme-approvals" -o "$work/m14-retain-$version"
-  grep -q 'Scanned ZIP retained' "$work/m14-retain-$version"
+  checksum="$(sha256sum "$work/m14-$version.zip" | cut -d ' ' -f 1)"
+  if ! grep -Fq "Digest: $checksum" "$work/m14-retain-$version"; then
+    echo "M14 retained ZIP digest did not match the local fixture." >&2
+    return 1
+  fi
   sed -nE 's/.*Artifact ID: ([a-f0-9]{32}).*/\1/p' "$work/m14-retain-$version"
 }
 
@@ -688,8 +696,20 @@ token="$(sed -nE 's/.*ZIP update approval token: ([a-f0-9]{64}).*/\1/p' "$work/m
 test -n "$token"
 m14_installed="$(wp eval --allow-root --path=/var/www/html 'echo \KilnMcp\Infrastructure\WordPress\InstalledThemeFingerprint::for_stylesheet("kiln-upload-fixture");')"
 test -n "$m14_installed"
-KILN_HTTP_MODE=update KILN_HTTP_INSTALLED="$m14_installed" run_mcp_zip_test
-test "$(cat /var/www/html/wp-content/themes/kiln-upload-fixture/assets/theme.css)" = '/* fixture version 2 */'
+updated_theme_dir=/var/www/html/wp-content/themes/kiln-upload-fixture
+test "$(cat "$updated_theme_dir/assets/obsolete.css")" = '/* removed in version 2 */'
+reported_identity="$(KILN_HTTP_MODE=update KILN_HTTP_INSTALLED="$m14_installed" run_mcp_zip_test)"
+actual_identity="$(wp eval --allow-root --path=/var/www/html 'echo \KilnMcp\Infrastructure\WordPress\InstalledThemeFingerprint::for_stylesheet("kiln-upload-fixture");')"
+test -n "$reported_identity"
+if [ "$reported_identity" != "$actual_identity" ] || [ "$m14_installed" = "$actual_identity" ]; then
+  echo "M14 reported ZIP update identity did not match the new installed tree." >&2
+  exit 1
+fi
+test "$(cat "$updated_theme_dir/assets/theme.css")" = '/* fixture version 2 */'
+if [ -e "$updated_theme_dir/assets/obsolete.css" ]; then
+  echo "M14 update left an obsolete file in the installed theme." >&2
+  exit 1
+fi
 test "$(wp option get stylesheet --allow-root --path=/var/www/html)" = "$active_theme"
 unset http_password token
 
@@ -735,3 +755,5 @@ m14_case external-active-change "$m14_artifact_3" "$m14_digest_3"
 m14_clear_recovery
 m14_case restore-refused "$m14_artifact_2" "$m14_digest_2"
 m14_clear_recovery
+
+echo "M14 custom-theme ZIP update and recovery checks passed."
