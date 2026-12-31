@@ -20,8 +20,17 @@ The Garaged.org server is a clean, hardened WordPress installation:
 Kiln must fit this model. Dashboard code uploads, automatic deployment,
 and permission relaxation are excluded from this plan.
 
-**Production deployment remains blocked** until all M13 offline and security
-acceptance gates pass. The draft supports `KILN_MCP_READ_ONLY` set to boolean
+With `KILN_MCP_READ_ONLY=true`, Kiln does not register its theme install,
+update, activation, or rollback abilities, and its approval pages are absent.
+The proposed initial profile therefore supports theme discovery but cannot
+perform the M13 theme-management or M14 ZIP-update workflows. In addition, disabled WordPress
+file modifications and non-writable code prevent native file installation or
+updates by the web worker. Enabling M13 effects on this host requires a later,
+explicitly approved design and separate staging evidence; no production
+write path is implied by this initial read-only plan.
+
+M13 and M14 were merged after their local and CI acceptance. The merged
+implementation supports `KILN_MCP_READ_ONLY` set to boolean
 `true` before Kiln loads: Kiln omits its write and extension abilities and
 uses a fixed MCP read list. CI checks the read-only profile in disposable
 WordPress and a hardened Nginx/PHP-FPM HTTPS fixture, but the actual server and
@@ -29,6 +38,19 @@ operator deployment procedure still need independent acceptance. This does
 not restrict WordPress or other plugins; read operations may write audit
 metadata. Validate any installation method with file modifications disallowed;
 WP-CLI must not be assumed to bypass that setting.
+
+## Production theme-management boundary
+
+The general Kiln MCP uses the native WordPress integration as its default.
+M14 supports single-site installations where WordPress selects direct
+filesystem access and theme changes are permitted. The initial Garaged.org
+profile uses root-controlled code and keeps WordPress file modifications
+disabled. An administrator-controlled, reviewed deployment remains the
+available theme-change path for that profile.
+
+A write-capable integration for this hardened host would require a separate
+design and staging evidence for authorization, package identity, isolation,
+recovery and frontend verification.
 
 ## Preconditions
 
@@ -83,7 +105,7 @@ If activation, status, logging, or any smoke check fails:
 5. retain redacted diagnostics and open a corrective change rather than
    retrying in place.
 
-A later, separately approved change may enable selected M13 theme effects in
+A later, separately approved change may enable selected M13 or M14 theme effects in
 production. It must first define its own backup checkpoint, reviewed theme
 artifact, one-time local approval, operator, rollback path, and post-change
 verification. The initial production Kiln deployment requires the read-only profile and
@@ -98,7 +120,10 @@ The cross-repository synthetic K3s mode is developed in Garaged Circuits draft P
 
 A separate disposable Nginx/PHP-FPM fixture exercises the read-only Kiln
 profile over certificate-verified HTTPS, with an internal runtime network and
-root-owned application code. Its separate signed-probe phase changes only the
+root-owned application code. The fixture builds and verifies its own Kiln ZIP,
+installs it as the container administrator after file-modification restrictions
+are active, activates the adapter and Kiln, and checks the installed bytes
+against that ZIP. This is a synthetic rehearsal, not an approved server script. Its separate signed-probe phase changes only the
 disposable Kiln read-only flag, keeping file modifications disabled. It is a
 regression tool, not a reproduction or
 acceptance of the actual host. Record its CI result separately from the exact

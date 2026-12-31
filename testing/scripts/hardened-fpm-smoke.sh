@@ -7,6 +7,9 @@ ca=/certs/test-cert.pem
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
+# Compare every installed file against the mounted candidate archive.
+php /opt/kiln/scripts/hardened-release-fixture.php verify
+
 wp eval --allow-root --path="$wp_path" --user=kiln-admin '
 if (!defined("KILN_MCP_READ_ONLY") || true !== KILN_MCP_READ_ONLY || !DISALLOW_FILE_MODS || !DISALLOW_FILE_EDIT) {
     throw new RuntimeException("Hardened configuration was not active.");
@@ -21,8 +24,10 @@ sort($actual);
 if ($actual !== \KilnMcp\Infrastructure\WordPress\KilnMcpServerRegistrar::read_ability_names()) {
     throw new RuntimeException("Hardened ability registry differs from the read-only allow-list.");
 }
-if (file_exists(WP_CONTENT_DIR . "/mu-plugins/kiln-mcp-test-http-auth.php")) {
-    throw new RuntimeException("Insecure HTTP authentication fixture survived.");
+foreach (array("kiln-mcp-test-http-auth.php", "kiln-m13-test-adapter.php", "kiln-m14-test-adapter.php") as $fixture) {
+    if (file_exists(WP_CONTENT_DIR . "/mu-plugins/" . $fixture)) {
+        throw new RuntimeException("Mutable test fixture survived in the hardened profile.");
+    }
 }
 '
 

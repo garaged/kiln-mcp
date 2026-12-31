@@ -6,9 +6,12 @@ cd "$root_dir"
 sh ./scripts/container-preflight.sh
 command -v openssl >/dev/null 2>&1 || { echo "OpenSSL is required." >&2; exit 1; }
 work="$(mktemp -d "${TMPDIR:-/tmp}/kiln-fpm-tls.XXXXXXXX")"
+release_work="$(mktemp -d "$root_dir/.kiln-fpm-release.XXXXXXXX")"
 project="kiln-fpm-$(date +%s)-$$"
 export KILN_FPM_TEST_CERT="$work/test-cert.pem"
 export KILN_FPM_TEST_KEY="$work/test-key.pem"
+export KILN_FPM_TEST_ZIP="$release_work/unbuilt.zip"
+export KILN_FPM_TEST_SHA=unbuilt
 compose() {
   docker compose --project-name "$project" --file testing/compose.hardened-fpm.yaml "$@"
 }
@@ -19,10 +22,24 @@ cleanup() {
     compose logs --no-color >&2 || true
   fi
   compose down --volumes --remove-orphans >/dev/null 2>&1 || status=1
-  rm -rf "$work" || status=1
+  rm -rf "$work" "$release_work" || status=1
   exit "$status"
 }
 trap cleanup EXIT HUP INT TERM
+
+# Build and validate the exact disposable release ZIP before booting WordPress.
+KILN_RELEASE_DIR="/workspace/${release_work##*/}" make release-container
+set -- "$release_work"/kiln-mcp-*.zip
+[ "$#" -eq 1 ] && [ -f "$1" ] || { echo "Expected one candidate ZIP." >&2; exit 1; }
+export KILN_FPM_TEST_ZIP="$1"
+KILN_RELEASE_ARCHIVE="/workspace/${release_work##*/}/${1##*/}" make release-container-verify
+sh ./scripts/check-release-checksum.sh "$KILN_FPM_TEST_ZIP"
+if command -v sha256sum >/dev/null 2>&1; then
+  KILN_FPM_TEST_SHA="$(sha256sum "$KILN_FPM_TEST_ZIP" | awk '{print $1}')"
+else
+  KILN_FPM_TEST_SHA="$(shasum -a 256 "$KILN_FPM_TEST_ZIP" | awk '{print $1}')"
+fi
+export KILN_FPM_TEST_SHA
 
 # Disposable certificate and key: directory is private on the host; the test
 # container needs to read the key as an unprivileged user.
