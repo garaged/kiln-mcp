@@ -243,3 +243,24 @@ denials. A second phase switches only the disposable Kiln read-only flag to
 exercise its signed probe hooks; file modification prohibitions and ownership
 remain unchanged. This fixture does not validate production
 configuration, real certificates, server aliases or database topology.
+
+## M14 custom-theme ZIP update
+
+For local acceptance, run the real WordPress smoke suite once on Rancher
+Desktop using a fresh disposable Compose project. The suite generates and
+verifies the theme ZIPs, submits the approval form through WordPress, and calls
+Kiln over authenticated MCP.
+
+```sh
+m14_project="kiln-m14-$(date +%s)"
+git rev-parse --short HEAD
+make COMPOSE_PROJECT="$m14_project" container-test &&
+  make COMPOSE_PROJECT="$m14_project" container-down
+```
+
+Record the commit and the successful result, including
+`M14 custom-theme ZIP update and recovery checks passed.` The suite verifies
+the installed bytes, removal of obsolete files, approval replay and preservation,
+same-version file changes, active-theme health, successful restoration, and
+diagnostics for unresolved recovery. If it fails, keep the project and collect
+`make COMPOSE_PROJECT="$m14_project" container-logs`.

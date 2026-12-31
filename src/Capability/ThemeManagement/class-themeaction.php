@@ -1,6 +1,6 @@
 <?php
 /**
- * Closed M13 theme-management action names.
+ * Closed theme-management action names.
  *
  * @package KilnMcp
  */
@@ -15,6 +15,7 @@ namespace KilnMcp\Capability\ThemeManagement;
 final class ThemeAction {
 	public const INSTALL_WORDPRESS_ORG = 'install_wordpress_org';
 	public const INSTALL_UPLOADED_ZIP  = 'install_uploaded_zip';
+	public const UPDATE_UPLOADED_ZIP   = 'update_uploaded_zip';
 	public const UPDATE                = 'update';
 	public const ACTIVATE              = 'activate';
 	public const ROLLBACK              = 'rollback';
@@ -23,7 +24,7 @@ final class ThemeAction {
 	 * Checks one closed action name.
 	 *
 	 * @param string $action Candidate action.
-	 * @return bool Whether M13 supports it.
+	 * @return bool Whether the action is supported.
 	 */
 	public static function is_supported( string $action ): bool {
 		return in_array(
@@ -31,6 +32,7 @@ final class ThemeAction {
 			array(
 				self::INSTALL_WORDPRESS_ORG,
 				self::INSTALL_UPLOADED_ZIP,
+				self::UPDATE_UPLOADED_ZIP,
 				self::UPDATE,
 				self::ACTIVATE,
 				self::ROLLBACK,

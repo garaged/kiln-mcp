@@ -42,6 +42,7 @@ final class AuditReceipt {
 	public const INSTALL_UPLOADED_THEME_ABILITY_NAME      = 'kiln/install-uploaded-theme';
 	public const INSTALL_WORDPRESS_ORG_THEME_ABILITY_NAME = 'kiln/install-wordpress-org-theme';
 	public const UPDATE_THEME_ABILITY_NAME                = 'kiln/update-theme';
+	public const UPDATE_UPLOADED_THEME_ABILITY_NAME       = 'kiln/update-uploaded-theme';
 
 	/**
 	 * Creates one fixed-shape redacted audit receipt.
