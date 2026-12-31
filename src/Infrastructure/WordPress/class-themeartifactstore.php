@@ -36,7 +36,7 @@ final class ThemeArtifactStore {
 			return null;
 		}
 
-		$directory = $this->directory();
+		$directory = $this->private_directory();
 		if ( null === $directory ) {
 			return null;
 		}
@@ -52,7 +52,7 @@ final class ThemeArtifactStore {
 	 * @return T|null Operation result, or null when the lock is unavailable.
 	 */
 	public function with_lock( callable $operation ): mixed {
-		$directory = $this->directory();
+		$directory = $this->private_directory();
 		if ( null === $directory ) {
 			return null;
 		}
@@ -145,7 +145,7 @@ final class ThemeArtifactStore {
 	public function path_for( string $id, string $digest ): ?string {
 		foreach ( $this->records() as $record ) {
 			if ( $record['created_at'] > time() - self::MAX_AGE && hash_equals( $record['id'], $id ) && hash_equals( $record['digest'], $digest ) ) {
-				$path = $this->directory();
+				$path = $this->private_directory();
 				if ( null === $path ) {
 					return null;
 				}
@@ -191,7 +191,7 @@ final class ThemeArtifactStore {
 		);
 		$kept      = array_slice( $eligible, -self::MAX_ARTIFACTS + 1 );
 		$ids       = array_column( $kept, 'id' );
-		$directory = $this->directory();
+		$directory = $this->private_directory();
 		if ( null === $directory ) {
 			return false;
 		}
@@ -257,7 +257,7 @@ final class ThemeArtifactStore {
 	 *
 	 * @return string|null Local controlled directory or null.
 	 */
-	private function directory(): ?string {
+	public function private_directory(): ?string {
 		$configured   = defined( 'KILN_MCP_PRIVATE_ARTIFACT_DIR' ) ? constant( 'KILN_MCP_PRIVATE_ARTIFACT_DIR' ) : null;
 		$root         = defined( 'ABSPATH' ) ? constant( 'ABSPATH' ) : null;
 		$raw_document = filter_input( INPUT_SERVER, 'DOCUMENT_ROOT', FILTER_UNSAFE_RAW );

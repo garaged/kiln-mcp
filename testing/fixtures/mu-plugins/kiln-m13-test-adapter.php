@@ -222,6 +222,38 @@ add_action( 'admin_post_kiln_test_catalog', static function () {
 	if ( ! is_wp_error( $update->execute( $wrong ) ) || '1.0.0' !== wp_get_theme( $slug )->get( 'Version' ) ) {
 		wp_die( 'CATALOG_WRONG_UPDATE_ACCEPTED' );
 	}
+	/* An unrelated native backup must survive a refused direct update. */
+	$backup = WP_CONTENT_DIR . '/upgrade-temp-backup/themes/' . $slug;
+	if ( file_exists( $backup ) || is_link( $backup ) || ! wp_mkdir_p( $backup )
+		|| false === file_put_contents( $backup . '/unrelated-marker.txt', 'keep this backup' ) ) {
+		wp_die( 'CATALOG_BACKUP_FIXTURE_FAILED' );
+	}
+	try {
+		$blocked = $update->execute( $input );
+		$receipts = get_option( 'kiln_mcp_audit_receipts', array() );
+		$receipt = is_array( $receipts ) ? end( $receipts ) : false;
+		if ( ! is_array( $receipt ) || 'kiln/update-theme' !== ( $receipt['ability'] ?? null )
+			|| 'existing_theme_backup' !== ( $receipt['caller_capability_class'] ?? null ) ) {
+			wp_die( 'CATALOG_BACKUP_GUARD_NOT_REACHED' );
+		}
+		$records = get_option( 'kiln_mcp_theme_approvals', array() );
+		$approval_preserved = false;
+		foreach ( is_array( $records ) ? $records : array() as $record ) {
+			if ( is_array( $record ) && hash( 'sha256', $token ) === ( $record['token_hash'] ?? null )
+				&& null === ( $record['consumed_at'] ?? null ) ) {
+				$approval_preserved = true;
+			}
+		}
+		if ( ! is_wp_error( $blocked ) || ! $approval_preserved
+			|| 'keep this backup' !== file_get_contents( $backup . '/unrelated-marker.txt' )
+			|| '1.0.0' !== wp_get_theme( $slug )->get( 'Version' )
+			|| str_contains( wp_json_encode( $blocked ), $backup ) ) {
+			wp_die( 'CATALOG_BACKUP_COLLISION_ACCEPTED' );
+		}
+	} finally {
+		unlink( $backup . '/unrelated-marker.txt' );
+		rmdir( $backup );
+	}
 	/* The native upgrader package changes after Kiln has validated the transient. */
 	$change_package = static function ( $options ) use ( $package_url ) {
 		$options['package'] = $package_url( '9.9.9' );
@@ -245,6 +277,175 @@ add_action( 'admin_post_kiln_test_catalog', static function () {
 		wp_die( 'CATALOG_UPDATE_FAILED' );
 	}
 	wp_die( 'CATALOG_EFFECTS_PASSED' );
+} );
+
+/* Validate an exact request under the artifact lock without claiming approval. */
+add_action( 'admin_post_kiln_test_zip_preflight_request', static function () {
+	if ( ! current_user_can( 'manage_options' ) || ! current_user_can( 'edit_theme_options' ) ) {
+		wp_die( 'Denied', '', array( 'response' => 403 ) );
+	}
+	check_admin_referer( 'kiln_mcp_issue_theme_approval' );
+	$id = sanitize_text_field( wp_unslash( $_POST['artifact'] ?? '' ) );
+	$digest = sanitize_text_field( wp_unslash( $_POST['digest'] ?? '' ) );
+	$store = new \KilnMcp\Infrastructure\WordPress\ThemeArtifactStore();
+	$service = new \KilnMcp\Infrastructure\WordPress\ThemeZipUpdatePreflight( $store );
+	$passed = $store->with_lock( static function () use ( $id, $digest, $service ) {
+		$state = $service->inspect_locked( 'kiln-upload-fixture', $id, $digest );
+		if ( ! is_array( $state ) || ! hash_equals( $state['expected_identity'], $state['installed_identity'] )
+			|| null !== $service->inspect( 'kiln-upload-fixture', $id, $digest ) ) {
+			return false;
+		}
+		$input = array(
+			'target' => 'kiln-upload-fixture', 'identity' => $digest,
+			'artifact_id' => $id, 'installed_identity' => $state['installed_identity'],
+			'expected_active_stylesheet' => $state['active'], 'approval_token' => str_repeat( 'a', 64 ),
+		);
+		$action = \KilnMcp\Capability\ThemeManagement\ThemeAction::UPDATE_UPLOADED_ZIP;
+		$request = \KilnMcp\Capability\ThemeManagement\ThemeRequest::from_input( $action, $input );
+		if ( ! $service->matches_locked( $request ) ) {
+			return false;
+		}
+		foreach ( array( 'artifact_id' => str_repeat( 'b', 32 ), 'identity' => str_repeat( 'c', 64 ),
+			'installed_identity' => str_repeat( 'd', 64 ), 'expected_active_stylesheet' => 'other-active' ) as $field => $value ) {
+			$changed = $input;
+			$changed[ $field ] = $value;
+			if ( $service->matches_locked( \KilnMcp\Capability\ThemeManagement\ThemeRequest::from_input( $action, $changed ) ) ) {
+				return false;
+			}
+		}
+		return true;
+	} );
+	wp_die( true === $passed ? 'ZIP_PREFLIGHT_REQUEST_PASSED' : 'ZIP_PREFLIGHT_REQUEST_FAILED' );
+} );
+
+/* The active-theme observation must not silently change during ZIP preflight. */
+add_action( 'admin_post_kiln_test_zip_preflight_active_change', static function () {
+	if ( ! current_user_can( 'manage_options' ) || ! current_user_can( 'edit_theme_options' ) ) {
+		wp_die( 'Denied', '', array( 'response' => 403 ) );
+	}
+	check_admin_referer( 'kiln_mcp_issue_theme_approval' );
+	$id = sanitize_text_field( wp_unslash( $_POST['artifact'] ?? '' ) );
+	$digest = sanitize_text_field( wp_unslash( $_POST['digest'] ?? '' ) );
+	$before = get_option( 'stylesheet' );
+	$reads = 0;
+	$filter = static function ( $value ) use ( &$reads ) {
+		++$reads;
+		return 1 === $reads ? $value : 'kiln-simulated-external-change';
+	};
+	add_filter( 'stylesheet', $filter, PHP_INT_MAX );
+	try {
+		$service = new \KilnMcp\Infrastructure\WordPress\ThemeZipUpdatePreflight(
+			new \KilnMcp\Infrastructure\WordPress\ThemeArtifactStore()
+		);
+		$result = $service->inspect( 'kiln-upload-fixture', $id, $digest );
+	} finally {
+		remove_filter( 'stylesheet', $filter, PHP_INT_MAX );
+	}
+	if ( null !== $result || 2 > $reads || $before !== get_option( 'stylesheet' ) ) {
+		wp_die( 'PREFLIGHT_ACTIVE_CHANGE_FAILED' );
+	}
+	wp_die( 'PREFLIGHT_ACTIVE_CHANGE_REJECTED' );
+} );
+
+/* Characterize WordPress's local ZIP update and temporary backup lifecycle. */
+add_action( 'admin_post_kiln_test_native_zip_recovery', static function () {
+	if ( ! current_user_can( 'manage_options' ) ) {
+		wp_die( 'Denied', '', array( 'response' => 403 ) );
+	}
+	check_admin_referer( 'kiln_mcp_issue_theme_approval' );
+	require_once ABSPATH . 'wp-admin/includes/admin.php';
+	require_once ABSPATH . 'wp-admin/includes/class-wp-upgrader.php';
+	$slug = 'kiln-m14-native-fixture';
+	$root = get_theme_root();
+	$target = $root . '/' . $slug;
+	$backup = WP_CONTENT_DIR . '/upgrade-temp-backup/themes/' . $slug;
+	$package = wp_tempnam( 'kiln-m14-native-fixture.zip' );
+	if ( ! is_string( $package ) || file_exists( $target ) || file_exists( $backup ) ) {
+		wp_die( 'NATIVE_ZIP_FIXTURE_FAILED' );
+	}
+	$old_style = "/* Theme Name: Kiln Native Fixture\nVersion: 1.0 */\n";
+	$new_style = "/* Theme Name: Kiln Native Fixture\nVersion: 2.0 */\n";
+	$index = "<?php // Disposable test fixture.\n";
+	$active = wp_get_theme()->get_stylesheet();
+	$upgrader = null;
+	$offer = static function () use ( $slug, $package ) {
+		return (object) array( 'response' => array( $slug => array( 'package' => $package ) ) );
+	};
+	$status = 'NATIVE_ZIP_FIXTURE_FAILED';
+	try {
+		if ( ! wp_mkdir_p( $target )
+			|| false === file_put_contents( $target . '/style.css', $old_style )
+			|| false === file_put_contents( $target . '/index.php', $index ) ) {
+			throw new RuntimeException();
+		}
+		$zip = new ZipArchive();
+		if ( true !== $zip->open( $package, ZipArchive::CREATE | ZipArchive::OVERWRITE )
+			|| ! $zip->addFromString( $slug . '/style.css', $new_style )
+			|| ! $zip->addFromString( $slug . '/index.php', $index )
+			|| ! $zip->close() ) {
+			throw new RuntimeException();
+		}
+		// A native update can replace an unrelated same-target temporary backup.
+		// This sentinel is synthetic; M14 must refuse such a collision instead.
+		if ( ! wp_mkdir_p( $backup )
+			|| false === file_put_contents( $backup . '/unrelated-marker.txt', 'preserve me' ) ) {
+			throw new RuntimeException();
+		}
+		wp_clean_themes_cache();
+		$upgrader = new Theme_Upgrader( new Automatic_Upgrader_Skin() );
+		add_filter( 'pre_site_transient_update_themes', $offer, PHP_INT_MAX, 0 );
+		$updated = $upgrader->upgrade( $slug );
+		remove_filter( 'pre_site_transient_update_themes', $offer, PHP_INT_MAX );
+		if ( true !== $updated || ! is_file( $backup . '/style.css' )
+			|| file_exists( $backup . '/unrelated-marker.txt' )
+			|| $old_style !== file_get_contents( $backup . '/style.css' )
+			|| $new_style !== file_get_contents( $target . '/style.css' ) ) {
+			$status = 'NATIVE_ZIP_UPDATE_FAILED';
+		} else {
+			remove_action( 'shutdown', array( $upgrader, 'delete_temp_backup' ), 100 );
+			$restored = $upgrader->restore_temp_backup(
+				array( array( 'slug' => $slug, 'src' => $root, 'dir' => 'themes' ) )
+			);
+			wp_clean_themes_cache();
+			$status = true === $restored && ! file_exists( $backup )
+				&& $old_style === file_get_contents( $target . '/style.css' )
+				&& $index === file_get_contents( $target . '/index.php' )
+				&& $active === wp_get_theme()->get_stylesheet()
+				? 'NATIVE_ZIP_RECOVERY_PASSED' : 'NATIVE_ZIP_RESTORE_FAILED';
+
+			// Core may return true when the requested backup is missing. Prove
+			// that this return value alone does not restore the original bytes.
+			if ( 'NATIVE_ZIP_RECOVERY_PASSED' === $status ) {
+				if ( false === file_put_contents( $target . '/style.css', $new_style ) ) {
+					throw new RuntimeException();
+				}
+				$missing_restore = $upgrader->restore_temp_backup(
+					array( array( 'slug' => $slug, 'src' => $root, 'dir' => 'themes' ) )
+				);
+				if ( true !== $missing_restore || file_exists( $backup )
+					|| $new_style !== file_get_contents( $target . '/style.css' ) ) {
+					$status = 'NATIVE_ZIP_MISSING_BACKUP_CHARACTERIZATION_FAILED';
+				}
+			}
+		}
+	} catch ( Throwable $error ) {
+		error_log( 'Disposable native ZIP fixture exception: ' . $error->getMessage() );
+		$status = 'NATIVE_ZIP_EXCEPTION';
+	} finally {
+		remove_filter( 'pre_site_transient_update_themes', $offer, PHP_INT_MAX );
+		if ( $upgrader instanceof Theme_Upgrader ) {
+			remove_action( 'shutdown', array( $upgrader, 'delete_temp_backup' ), 100 );
+			remove_action( 'shutdown', array( $upgrader, 'restore_temp_backup' ), 10 );
+		}
+		global $wp_filesystem;
+		if ( WP_Filesystem() && $wp_filesystem ) {
+			$wp_filesystem->delete( $target, true );
+			$wp_filesystem->delete( $backup, true );
+		}
+		wp_delete_file( $package );
+		wp_clean_themes_cache();
+	}
+	wp_die( $status );
 } );
 
 /* Storage recovery and capacity checks never run outside the disposable stack. */
@@ -295,3 +496,4 @@ add_filter( 'upgrader_pre_install', static function ( $response ) {
 	}
 	return $response;
 } );
+

@@ -70,6 +70,7 @@ curl -fsS --connect-to "127.0.0.1:$port:wordpress:80" -c "$work/cookies" -b "$wo
   -d 'log=kiln-admin&pwd=kiln_test_admin_password&wp-submit=Log+In&testcookie=1' "$base/wp-login.php" -o /dev/null
 status="$(curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -b "$work/cookies" -o "$work/status" -w '%{http_code}' "$base/wp-admin/tools.php?page=kiln-mcp-status")"
 test "$status" = 200
+grep -q "Kiln is in read-only mode; theme file changes are disabled." "$work/status"
 for page in kiln-mcp-approvals kiln-mcp-theme-approvals; do
   status="$(curl -sS --connect-to "127.0.0.1:$port:wordpress:80" -b "$work/cookies" -o "$work/denied" -w '%{http_code}' "$base/wp-admin/tools.php?page=$page")"
   if [ "$status" != 403 ]; then

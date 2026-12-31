@@ -113,28 +113,35 @@ final class ThemeUpdateRegistrar {
 			return $permission;
 		}
 
-		$request = ThemeRequest::from_input( ThemeAction::UPDATE, $input );
-		$before  = wp_get_theme()->get_stylesheet();
-		$update  = wp_get_theme( $request->target )->exists() ? self::available_update( $request->target ) : null;
-		if ( null === $update
-			|| ! hash_equals( $update['identity'], $request->identity )
-			|| ! hash_equals( $before, $request->expected_active_stylesheet )
-			|| ! $this->approval_store->consume(
-				ThemeAction::UPDATE,
-				$request->target,
-				$request->identity,
-				$before,
-				$request->approval_token
-			) ) {
-			return $this->deny( 'approval_or_state_unavailable', 'kiln_theme_approval_unavailable' );
-		}
-
 		try {
 			if ( ! ThemeUpgraderLoader::load() ) {
 				return $this->deny( 'upgrader_unavailable', 'kiln_theme_effect_failed' );
 			}
 		} catch ( \Throwable ) {
 			return $this->deny( 'upgrader_exception', 'kiln_theme_effect_failed' );
+		}
+
+		$request = ThemeRequest::from_input( ThemeAction::UPDATE, $input );
+		$before  = wp_get_theme()->get_stylesheet();
+		$update  = wp_get_theme( $request->target )->exists() ? self::available_update( $request->target ) : null;
+		if ( null === $update
+			|| ! hash_equals( $update['identity'], $request->identity )
+			|| ! hash_equals( $before, $request->expected_active_stylesheet ) ) {
+			return $this->deny( 'approval_or_state_unavailable', 'kiln_theme_approval_unavailable' );
+		}
+		$content = defined( 'WP_CONTENT_DIR' ) ? constant( 'WP_CONTENT_DIR' ) : null;
+		if ( 'direct' === get_filesystem_method()
+			&& ( ! is_string( $content ) || ThemeNativeBackupGuard::collides( $content, $request->target ) ) ) {
+			return $this->deny( 'existing_theme_backup', 'kiln_theme_effect_failed' );
+		}
+		if ( ! $this->approval_store->consume(
+			ThemeAction::UPDATE,
+			$request->target,
+			$request->identity,
+			$before,
+			$request->approval_token
+		) ) {
+			return $this->deny( 'approval_or_state_unavailable', 'kiln_theme_approval_unavailable' );
 		}
 
 		$guard = static function ( mixed $reply, string $package ) use ( $update ): mixed {

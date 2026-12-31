@@ -479,6 +479,10 @@ class WP_Theme {
 	/**
 	 * @return string
 	 */
+	public function get_stylesheet_directory(): string {
+		return '';
+	}
+
 	public function get_stylesheet(): string {
 		return '';
 	}
@@ -496,6 +500,13 @@ class WP_Theme {
 	public function get_block_patterns(): array {
 		return array();
 	}
+}
+
+/**
+ * @return string
+ */
+function get_theme_root( string $stylesheet_or_template = '' ): string {
+	return '';
 }
 
 /**
@@ -588,9 +599,26 @@ function wp_handle_upload( array $file, array $overrides = array(), string|null 
 
 
 class Automatic_Upgrader_Skin {
+	/** @var array<string, mixed>|string|bool|WP_Error */
+	public array|string|bool|WP_Error $result = false;
 }
 
-class Theme_Upgrader {
+class WP_Upgrader {
+	public function maintenance_mode( bool $enable = false ): void {
+	}
+
+	/** @param array<int, array{slug: string, src: string, dir: string}> $temp_backups Core backup metadata. */
+	public function delete_temp_backup( array $temp_backups = array() ): bool|WP_Error {
+		return true;
+	}
+
+	/** @param array<int, array{slug: string, src: string, dir: string}> $temp_backups Core backup metadata. */
+	public function restore_temp_backup( array $temp_backups = array() ): bool|WP_Error {
+		return true;
+	}
+}
+
+class Theme_Upgrader extends WP_Upgrader {
 	public object $skin;
 
 	/**
@@ -612,11 +640,87 @@ class Theme_Upgrader {
 	/**
 	 * @param string               $stylesheet Theme stylesheet.
 	 * @param array<string, mixed> $args       Update arguments.
-	 * @return bool|WP_Error
+	 * @return bool|WP_Error|null
 	 */
-	public function upgrade( string $stylesheet, array $args = array() ): bool|WP_Error {
+	public function upgrade( string $stylesheet, array $args = array() ): bool|WP_Error|null {
 		return true;
 	}
+
+	public function check_package( string $source ): string|WP_Error {
+		return $source;
+	}
+
+	/** @param array<string, mixed> $hook_extra Native update context. */
+	public function current_before( bool|WP_Error $response, array $hook_extra ): bool|WP_Error {
+		return $response;
+	}
+
+	/** @param array<string, mixed> $hook_extra Native update context. */
+	public function current_after( bool|WP_Error $response, array $hook_extra ): bool|WP_Error {
+		return $response;
+	}
+
+	/** @param array<string, mixed> $hook_extra Native update context. */
+	public function delete_old_theme( bool|WP_Error $removed, string $local_destination, string $remote_destination, array $hook_extra ): bool|WP_Error {
+		return $removed;
+	}
+}
+
+class WP_Filesystem_Direct {
+	public function is_writable( string $path ): bool {
+		return true;
+	}
+
+	public function mkdir( string $path, int|false $chmod = false, string|false $chown = false, string|false $chgrp = false ): bool {
+		return true;
+	}
+
+	public function put_contents( string $file, string $contents, int|false $mode = false ): bool {
+		return true;
+	}
+
+	public function delete( string $file, bool $recursive = false, string|false $type = false ): bool {
+		return true;
+	}
+}
+
+/** @param array<string, mixed>|false $args Filesystem credentials. */
+function WP_Filesystem( array|false $args = false, string|false $context = false, bool $allow_relaxed_file_ownership = false ): ?bool {
+	if ( '' === $context ) {
+		return null;
+	}
+	$GLOBALS['wp_filesystem'] = new WP_Filesystem_Direct();
+	return true;
+}
+
+/** @param string[] $skip_list Excluded files. */
+function copy_dir( string $from, string $to, array $skip_list = array() ): true|WP_Error {
+	return '' === $from || '' === $to ? new WP_Error( 'invalid_directory' ) : true;
+}
+
+function wp_clean_themes_cache( bool $clear_update_cache = true ): void {
+}
+
+/** @param callable $callback Action callback. */
+function remove_action( string $hook_name, callable $callback, int $priority = 10 ): bool {
+	$actions = $GLOBALS['kiln_mcp_test_actions'] ?? array();
+	if ( ! is_array( $actions ) ) {
+		return false;
+	}
+	foreach ( $actions as $key => $action ) {
+		if ( is_array( $action ) && ( $action['hook'] ?? null ) === $hook_name
+			&& ( $action['callback'] ?? null ) === $callback && ( $action['priority'] ?? null ) === $priority ) {
+			unset( $actions[ $key ] );
+			$GLOBALS['kiln_mcp_test_actions'] = $actions;
+			return true;
+		}
+	}
+	return false;
+}
+
+/** @param int<1, max> $depth Maximum nesting depth. */
+function wp_json_encode( mixed $value, int $flags = 0, int $depth = 512 ): string|false {
+	return json_encode( $value, $flags, $depth );
 }
 
 function wp_cache_delete( string $key, string $group = '' ): bool {
@@ -696,4 +800,26 @@ function add_filter( string $hook, callable $callback, int $priority = 10, int $
 function remove_filter( string $hook, callable $callback, int $priority = 10 ): bool {
 	unset( $GLOBALS['kiln_mcp_test_filter'] );
 	return true;
+}
+
+/**
+ * @param string $context The file modification context.
+ * @return bool Whether modifications are allowed.
+ */
+function wp_is_file_mod_allowed( string $context ): bool {
+	return true;
+}
+
+/**
+ * @param array<string, mixed> $args Connection details.
+ * @param string $context Directory to check.
+ * @param bool $allow_relaxed_file_ownership Whether to relax ownership.
+ * @return string Selected filesystem method.
+ */
+function get_filesystem_method( array $args = array(), string $context = '', bool $allow_relaxed_file_ownership = false ): string {
+	return 'direct';
+}
+
+if ( ! defined( 'FS_CHMOD_DIR' ) ) {
+	define( 'FS_CHMOD_DIR', 0755 );
 }
